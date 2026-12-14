@@ -1,3 +1,4 @@
+import '../catalog/catalog_data.dart';
 import '../../data/database.dart';
 import '../../units.dart';
 
@@ -118,3 +119,12 @@ String relativeDay(DateTime d, DateTime now) {
   final n = _dias[d.weekday - 1];
   return '${n[0].toUpperCase()}${n.substring(1, 3)} ${d.day}';
 }
+
+String _capital(String s) => '${s[0].toUpperCase()}${s.substring(1)}';
+
+/// "Pecho · Bíceps · Mancuerna": músculos y equipo en español. Sin equipo
+/// (ejercicio propio) usa el tipo.
+String exerciseLine(Exercise ex) => [
+  for (final m in splitMuscles(ex.primaryMuscles)) muscleLabel(m),
+  _capital(equipmentLabel(ex)),
+].join(' · ');

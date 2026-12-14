@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme.dart';
 
@@ -105,3 +106,39 @@ class LinkButton extends StatelessWidget {
     ),
   );
 }
+
+/// Solo dígitos y un único separador decimal ('.' o ','), con [decimals]
+/// decimales como máximo. Descarta "-" y letras.
+class DecimalInputFormatter extends TextInputFormatter {
+  const DecimalInputFormatter({this.decimals = 2});
+  final int decimals;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue old,
+    TextEditingValue value,
+  ) {
+    final out = StringBuffer();
+    var sep = false;
+    var after = 0;
+    for (final ch in value.text.split('')) {
+      if (RegExp(r'[0-9]').hasMatch(ch)) {
+        if (sep && after >= decimals) continue;
+        if (sep) after++;
+        out.write(ch);
+      } else if ((ch == '.' || ch == ',') && !sep) {
+        sep = true;
+        out.write(ch);
+      }
+    }
+    final t = out.toString();
+    return TextEditingValue(
+      text: t,
+      selection: TextSelection.collapsed(offset: t.length),
+    );
+  }
+}
+
+/// Al tocar un campo numérico se selecciona todo su contenido.
+void selectAll(TextEditingController c) =>
+    c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);

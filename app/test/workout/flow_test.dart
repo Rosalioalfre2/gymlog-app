@@ -70,7 +70,8 @@ void main() {
 
     await tapText('+ Agregar ejercicio');
     expect(find.text('Prensa de piernas'), findsOneWidget);
-    // Modo "Igual para todas" por defecto en ejercicio nuevo: 3 × 10.
+    // Por defecto "Serie por serie" con 3 filas; se usa "Igual" y se vuelve.
+    await tapText('Igual para todas');
     await tester.enterText(find.byType(TextField).at(2), '40');
     await tester.pump();
     expect(
@@ -80,18 +81,22 @@ void main() {
       ),
       findsOneWidget,
     );
+    // Volver a filas genera las 3 series con los mismos valores.
+    await tapText('Serie por serie');
+    expect(find.byType(TextField), findsNWidgets(6));
     await tapText('Guardar ejercicio');
     expect(find.text('3 × 10 · 40 kg'), findsOneWidget);
 
     // Editar una serie suelta no cambia las otras.
     await tapText('3 × 10 · 40 kg');
-    await tapText('Serie por serie');
     await tester.enterText(find.byType(TextField).at(3), '45');
     await settle();
     await tapText('Guardar ejercicio');
     expect(find.text('10 · 10 · 10 reps · 40 / 45 / 40 kg'), findsOneWidget);
 
     await tapText('Terminar entrenamiento');
+    expect(find.text('¿Terminar entrenamiento?'), findsOneWidget);
+    await tapText('Terminar');
     expect(find.text('Hola, Carlos'), findsOneWidget);
     expect(find.text('1 ejercicio · 3 series · Pierna'), findsOneWidget);
     expect(find.text('1 entreno esta semana'), findsOneWidget);
@@ -145,8 +150,8 @@ void main() {
     expect(find.text('Sin series'), findsOneWidget);
     await tester.tap(find.text('Sentadilla'));
     await settle();
-    expect(find.byType(TextField), findsNWidgets(2)); // series y reps
-    expect(find.textContaining('Peso'), findsNothing);
+    expect(find.byType(TextField), findsNWidgets(3)); // reps de 3 filas
+    expect(find.textContaining('Peso ('), findsNothing);
     await tester.tap(find.text('Guardar ejercicio'));
     await settle();
     expect(find.text('3 × 10 · sin peso'), findsOneWidget);
