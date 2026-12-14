@@ -21,6 +21,7 @@ Esta política describe cómo maneja GymLog tus datos según lo que hace la apli
 - Cada respaldo es un archivo `.zip` que contiene tu base de datos (`gymlog.sqlite`), las fotos propias (perfil y ejercicios propios), tus preferencias (`prefs.json`) y un manifiesto de verificación (`manifest.json`).
 - GymLog conserva hasta los 10 respaldos más recientes dentro de su carpeta en Drive y elimina los más antiguos que la propia app subió.
 - La app no registra tokens de acceso ni el contenido de los respaldos.
+- GymLog no cifra el `.zip` del respaldo: quien tenga acceso a tu cuenta de Google puede leer su contenido. Protege tu cuenta de Google (verificación en dos pasos).
 
 ## Compartir progreso
 
