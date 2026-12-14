@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
 
 import '../../data/database.dart';
@@ -18,12 +19,38 @@ class BackupException implements Exception {
 
 const _dbEntry = 'gymlog.sqlite';
 const _manifestEntry = 'manifest.json';
+const _prefsEntry = 'prefs.json';
 const _photosDir = 'photos/';
+const _tables = {
+  'gym',
+  'exercise',
+  'workout',
+  'workout_exercise',
+  'set_entry',
+  'profile',
+};
+const _mb = 1024 * 1024;
 
 /// Nombre del zip: gymlog-backup-YYYYMMDD-HHmm.zip
 String backupFileName(DateTime t) {
   String p(int n) => n.toString().padLeft(2, '0');
   return 'gymlog-backup-${t.year}${p(t.month)}${p(t.day)}-${p(t.hour)}${p(t.minute)}.zip';
+}
+
+/// Si una restauración murió a mitad del reemplazo (sin `gymlog.sqlite` pero
+/// con `.bak`), devuelve la base anterior. Llamar antes de abrir la base.
+Future<void> recoverInterruptedRestore(Directory dir) async {
+  final db = File('${dir.path}/gymlog.sqlite');
+  final bak = File('${db.path}.bak');
+  final fresh = File('${db.path}.new');
+  if (!await db.exists()) {
+    if (await bak.exists()) {
+      await bak.rename(db.path);
+    } else if (await fresh.exists()) {
+      await fresh.rename(db.path);
+    }
+  }
+  if (await db.exists() && await fresh.exists()) await fresh.delete();
 }
 
 /// Respaldo y restauración locales (sin red).
@@ -34,6 +61,11 @@ class BackupService {
     required this.photosDir,
     required this.workDir,
     this.reopenDatabase,
+    this.suspendUi,
+    this.prefs,
+    this.maxEntries = 2000,
+    this.maxUncompressedBytes = 500 * _mb,
+    this.maxPhotosBytes = 200 * _mb,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -47,9 +79,19 @@ class BackupService {
   /// Carpeta temporal para zips y archivos de trabajo.
   final Directory workDir;
 
-  /// Se llama tras el reemplazo (o su reversión), cuando [db] ya está cerrada,
-  /// para que la app reabra la base.
-  final Future<void> Function()? reopenDatabase;
+  /// Reabre la base tras el reemplazo (o su reversión), con el mensaje que la
+  /// app debe mostrar al usuario. Si lanza, se revierte al `.bak`.
+  final Future<void> Function(String message)? reopenDatabase;
+
+  /// Se llama justo antes de cerrar [db]: la app debe desmontar las pantallas
+  /// que la usan.
+  final Future<void> Function()? suspendUi;
+
+  /// Preferencias (unidad, gimnasio activo, opciones de compartir) a incluir.
+  final SharedPreferences? prefs;
+  final int maxEntries;
+  final int maxUncompressedBytes;
+  final int maxPhotosBytes;
   final DateTime Function() _now;
 
   File get _lastFile => File('${dbFile.parent.path}/last_backup.txt');
@@ -84,15 +126,26 @@ class BackupService {
       }
 
       add(_dbEntry, await snapshot.readAsBytes());
+      // Rutas y gimnasio activo salen del snapshot, no de la base viva.
+      final (photoPaths, activeGymName) = _readSnapshot(snapshot.path);
       final photos = <String, String>{};
       var i = 0;
-      for (final path in await _photoPaths()) {
+      var photoBytes = 0;
+      for (final path in photoPaths) {
         final f = File(path);
         if (!await f.exists()) continue;
+        photoBytes += await f.length();
+        if (photoBytes > maxPhotosBytes) {
+          throw BackupException(
+            'Las fotos ocupan demasiado (más de ${maxPhotosBytes ~/ _mb} MB) para un respaldo.',
+          );
+        }
         final name = '$_photosDir${i++}_${_basename(path)}';
         add(name, await f.readAsBytes());
         photos[name] = path;
       }
+      final prefsJson = _prefsJson(activeGymName);
+      if (prefsJson != null) add(_prefsEntry, utf8.encode(prefsJson));
       final manifest = {
         'app': 'gymlog',
         'schemaVersion': db.schemaVersion,
@@ -109,14 +162,37 @@ class BackupService {
     }
   }
 
-  Future<Set<String>> _photoPaths() async {
-    final rows = await db
-        .customSelect(
-          "SELECT image AS p FROM exercise WHERE source = 'custom' AND image IS NOT NULL "
-          'UNION SELECT photo_path FROM profile WHERE photo_path IS NOT NULL',
-        )
-        .get();
-    return {for (final r in rows) r.read<String>('p')};
+  (Set<String>, String?) _readSnapshot(String path) {
+    final d = sql.sqlite3.open(path, mode: sql.OpenMode.readOnly);
+    try {
+      final rows = d.select(
+        "SELECT image AS p FROM exercise WHERE source = 'custom' AND image IS NOT NULL "
+        'UNION SELECT photo_path FROM profile WHERE photo_path IS NOT NULL',
+      );
+      final id = prefs?.getInt('active_gym_id');
+      String? gym;
+      if (id != null) {
+        final r = d.select('SELECT name FROM gym WHERE id = ?', [id]);
+        if (r.isNotEmpty) gym = r.first['name'] as String;
+      }
+      return ({for (final r in rows) r['p'] as String}, gym);
+    } finally {
+      d.close();
+    }
+  }
+
+  String? _prefsJson(String? activeGymName) {
+    final p = prefs;
+    if (p == null) return null;
+    final m = <String, Object>{};
+    for (final k in p.getKeys()) {
+      if (k == 'preferred_unit' || k.startsWith('share.')) {
+        final v = p.get(k);
+        if (v != null) m[k] = v;
+      }
+    }
+    if (activeGymName != null) m['active_gym_name'] = activeGymName;
+    return jsonEncode(m);
   }
 
   /// Valida el zip y, solo si todo está bien, reemplaza la base actual.
@@ -125,13 +201,12 @@ class BackupService {
   Future<void> restoreBackup(File zip) async {
     final v = await _validate(zip);
     final stamp = _now().microsecondsSinceEpoch;
-    final stage = Directory('${workDir.path}/restore-$stamp');
     final newDb = File('${dbFile.path}.new');
     final restoredPhotos = Directory('${photosDir.path}/restored-$stamp');
+    var swapped = false;
     try {
-      await stage.create(recursive: true);
       await newDb.writeAsBytes(v.bytes[_dbEntry]!);
-      // Las rutas de fotos apuntan a la carpeta de esta instalación.
+      _checkDatabase(newDb.path, db.schemaVersion);
       final photoMap = <String, String>{};
       for (final entry in v.photos.entries) {
         await restoredPhotos.create(recursive: true);
@@ -139,23 +214,59 @@ class BackupService {
         await File(dest).writeAsBytes(v.bytes[entry.key]!);
         photoMap[entry.value] = dest;
       }
-      _checkDatabase(newDb.path, db.schemaVersion);
-      _rewritePhotoPaths(newDb.path, photoMap);
+      // Las rutas de fotos apuntan a la carpeta de esta instalación.
+      final gymId = _rewrite(newDb.path, photoMap, v.prefs['active_gym_name']);
+      // Comprobar que la base actual abre antes de tocar un `.bak` previo.
+      final bak = File('${dbFile.path}.bak');
+      if (await bak.exists()) {
+        try {
+          _checkDatabase(dbFile.path, db.schemaVersion);
+        } on BackupException {
+          throw BackupException(
+            'Hay una copia anterior pendiente y la base actual no es válida. No se restauró nada.',
+          );
+        }
+      }
       await _swap(newDb);
+      swapped = true;
+      await _applyPrefs(v.prefs, gymId);
     } catch (_) {
-      if (await restoredPhotos.exists()) {
+      if (!swapped && await restoredPhotos.exists()) {
         await restoredPhotos.delete(recursive: true);
       }
       rethrow;
     } finally {
       if (await newDb.exists()) await newDb.delete();
-      if (await stage.exists()) await stage.delete(recursive: true);
+    }
+  }
+
+  Future<void> _applyPrefs(Map<String, Object?> m, int? gymId) async {
+    final p = prefs;
+    if (p == null) return;
+    for (final e in m.entries) {
+      final k = e.key, val = e.value;
+      if (k != 'preferred_unit' && !k.startsWith('share.')) continue;
+      if (val is String) await p.setString(k, val);
+      if (val is bool) await p.setBool(k, val);
+      if (val is int) await p.setInt(k, val);
+      if (val is double) await p.setDouble(k, val);
+    }
+    if (gymId != null) {
+      await p.setInt('active_gym_id', gymId);
+    } else {
+      await p.remove('active_gym_id');
     }
   }
 
   Future<void> _swap(File newDb) async {
     final bak = File('${dbFile.path}.bak');
+    await suspendUi?.call();
     await db.close();
+    Future<void> rollback() async {
+      if (await dbFile.exists()) await dbFile.delete();
+      if (await bak.exists()) await bak.rename(dbFile.path);
+    }
+
     try {
       if (await bak.exists()) await bak.delete();
       if (await dbFile.exists()) await dbFile.rename(bak.path);
@@ -164,31 +275,42 @@ class BackupService {
         if (await side.exists()) await side.delete();
       }
       await newDb.rename(dbFile.path);
+      _checkDatabase(dbFile.path, db.schemaVersion);
+    } catch (e) {
+      await rollback();
+      await reopenDatabase?.call(
+        'No se pudo restaurar. Se conservaron tus datos anteriores.',
+      );
+      throw BackupException(
+        e is BackupException
+            ? 'La base restaurada no abrió. Se conservaron tus datos anteriores.'
+            : 'No se pudo reemplazar la base. Se conservaron tus datos anteriores.',
+      );
+    }
+    try {
+      await reopenDatabase?.call('Datos restaurados');
+    } catch (_) {
+      await rollback();
       try {
-        _checkDatabase(dbFile.path, db.schemaVersion);
+        await reopenDatabase?.call(
+          'No se pudo abrir la base restaurada. Se conservaron tus datos anteriores.',
+        );
       } catch (_) {
-        if (await dbFile.exists()) await dbFile.delete();
-        if (await bak.exists()) await bak.rename(dbFile.path);
         throw BackupException(
-          'La base restaurada no abrió. Se conservaron tus datos anteriores.',
+          'No se pudo abrir la base. Cierra y vuelve a abrir GymLog.',
         );
       }
-      if (await bak.exists()) await bak.delete();
-    } on BackupException {
-      rethrow;
-    } on FileSystemException {
-      if (!await dbFile.exists() && await bak.exists()) {
-        await bak.rename(dbFile.path);
-      }
       throw BackupException(
-        'No se pudo reemplazar la base. Se conservaron tus datos anteriores.',
+        'La base restaurada no se pudo abrir. Se conservaron tus datos anteriores.',
       );
-    } finally {
-      await reopenDatabase?.call();
     }
+    if (await bak.exists()) await bak.delete();
   }
 
   Future<_Validated> _validate(File zip) async {
+    if (await zip.length() > maxUncompressedBytes) {
+      throw BackupException('El respaldo es demasiado grande.');
+    }
     final Archive archive;
     try {
       archive = ZipDecoder().decodeBytes(await zip.readAsBytes());
@@ -197,13 +319,29 @@ class BackupService {
         'El archivo no es un respaldo válido (zip ilegible).',
       );
     }
+    // Tamaños declarados: se revisan antes de descomprimir nada (zip bomb).
+    var total = 0;
+    var count = 0;
+    for (final f in archive) {
+      if (++count > maxEntries) {
+        throw BackupException('El respaldo tiene demasiados archivos.');
+      }
+      total += f.size;
+      if (total > maxUncompressedBytes) {
+        throw BackupException('El respaldo es demasiado grande.');
+      }
+    }
     final bytes = <String, Uint8List>{};
     for (final f in archive) {
       if (!f.isFile) continue;
       if (!_safeName(f.name)) {
         throw BackupException('El respaldo contiene rutas no permitidas.');
       }
-      bytes[f.name] = f.content;
+      final data = f.content;
+      if (data.length != f.size) {
+        throw BackupException('El archivo ${f.name} está dañado.');
+      }
+      bytes[f.name] = data;
     }
     final raw = bytes[_manifestEntry];
     if (raw == null) {
@@ -255,18 +393,32 @@ class BackupService {
         photos[e.key as String] = e.value as String;
       }
     }
-    return _Validated(bytes, photos);
+    var prefsMap = <String, Object?>{};
+    final rawPrefs = bytes[_prefsEntry];
+    if (rawPrefs != null) {
+      try {
+        prefsMap = Map<String, Object?>.from(
+          jsonDecode(utf8.decode(rawPrefs)) as Map,
+        );
+      } catch (_) {
+        throw BackupException('Las preferencias del respaldo están dañadas.');
+      }
+    }
+    return _Validated(bytes, photos, prefsMap);
   }
 
-  /// Solo se aceptan `manifest.json`, `gymlog.sqlite` y `photos/<archivo>`;
-  /// rechaza `..`, rutas absolutas y separadores raros (zip-slip).
+  /// Solo se aceptan `manifest.json`, `gymlog.sqlite`, `prefs.json` y
+  /// `photos/<archivo>`; rechaza `..`, rutas absolutas y separadores raros
+  /// (zip-slip).
   bool _safeName(String name) {
     if (name.contains('\\') || name.startsWith('/') || name.contains(':')) {
       return false;
     }
     final parts = name.split('/');
     if (parts.any((p) => p.isEmpty || p == '.' || p == '..')) return false;
-    if (name == _manifestEntry || name == _dbEntry) return true;
+    if (name == _manifestEntry || name == _dbEntry || name == _prefsEntry) {
+      return true;
+    }
     return parts.length == 2 && parts.first == 'photos';
   }
 
@@ -274,15 +426,16 @@ class BackupService {
 }
 
 class _Validated {
-  _Validated(this.bytes, this.photos);
+  _Validated(this.bytes, this.photos, this.prefs);
   final Map<String, Uint8List> bytes;
 
   /// nombre en zip -> ruta original
   final Map<String, String> photos;
+  final Map<String, Object?> prefs;
 }
 
-void _rewritePhotoPaths(String dbPath, Map<String, String> map) {
-  if (map.isEmpty) return;
+/// Reescribe rutas de fotos y devuelve el id del gimnasio activo (por nombre).
+int? _rewrite(String dbPath, Map<String, String> map, Object? gymName) {
   final d = _open(dbPath);
   try {
     for (final e in map.entries) {
@@ -295,6 +448,11 @@ void _rewritePhotoPaths(String dbPath, Map<String, String> map) {
         e.key,
       ]);
     }
+    if (gymName is! String) return null;
+    final r = d.select('SELECT id FROM gym WHERE name = ? ORDER BY id', [
+      gymName,
+    ]);
+    return r.isEmpty ? null : r.first['id'] as int;
   } on sql.SqliteException {
     throw BackupException('La base del respaldo está dañada.');
   } finally {
@@ -319,11 +477,23 @@ void _checkDatabase(String path, int maxVersion) {
         'La base del respaldo no pasó la verificación de integridad.',
       );
     }
+    if (d.select('PRAGMA foreign_key_check').isNotEmpty) {
+      throw BackupException('La base del respaldo tiene datos inconsistentes.');
+    }
     final version = d.select('PRAGMA user_version').first.values.first as int;
     if (version < 1 || version > maxVersion) {
       throw BackupException(
         'La base del respaldo tiene una versión no compatible.',
       );
+    }
+    final have = {
+      for (final r in d.select(
+        "SELECT name FROM sqlite_master WHERE type='table'",
+      ))
+        r['name'] as String,
+    };
+    if (!have.containsAll(_tables)) {
+      throw BackupException('A la base del respaldo le faltan tablas.');
     }
   } on sql.SqliteException {
     throw BackupException('La base del respaldo está dañada.');

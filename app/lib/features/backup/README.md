@@ -6,7 +6,9 @@ Código en esta carpeta:
 - `drive_gateway.dart`: interfaz `DriveGateway`. `google_drive_gateway.dart` es la implementación real (`google_sign_in` + `googleapis`, scope solo `drive.file`). La falsa está en `test/backup/`.
 - `backup_card.dart`: tarjeta de Ajustes. Uso: `BackupCard(service: ..., gateway: GoogleDriveGateway(), onRestored: ...)`.
 
-Al restaurar, `BackupService` cierra la `AppDatabase` y la reemplaza; `reopenDatabase` (opcional) es el gancho para que la app la reabra, y `onRestored` de la tarjeta para recargar la UI.
+Al restaurar, `BackupService` llama a `suspendUi` (la app desmonta las pantallas), cierra la `AppDatabase`, reemplaza el archivo y llama a `reopenDatabase(mensaje)`. Si reabrir falla, vuelve al `.bak` y reabre. `recoverInterruptedRestore(dir)` se llama en `main` antes de abrir la base para recuperar el `.bak` si la app murió a mitad del reemplazo.
+
+El zip incluye `prefs.json` (unidad preferida, opciones de compartir y el gimnasio activo por nombre) y se restauran junto con la base.
 
 ## Configuración que debe hacer el dueño (Google Cloud)
 
@@ -26,7 +28,7 @@ Mientras no exista, la app muestra "Falta configurar Google Drive". No se guarda
    (igual con `flutter build`). En CI, usa un secreto del repositorio.
 6. **iOS**: en `ios/Runner/Info.plist` agrega `GIDClientID` (ID de cliente iOS) y, en `CFBundleURLTypes`, el esquema inverso (`com.googleusercontent.apps.<id>`). No se agregaron porque son valores del proyecto del dueño.
 
-Android ya tiene el permiso `INTERNET` en `AndroidManifest.xml`; `google_sign_in` 7 usa Credential Manager y no requiere más cambios de manifest ni Gradle.
+Android ya tiene el permiso `INTERNET` y `allowBackup="false"` (el Auto Backup de Google no debe copiar la base) en `AndroidManifest.xml`; `google_sign_in` 7 usa Credential Manager y no requiere más cambios de manifest ni Gradle.
 
 ## Privacidad
 Solo se piden permisos al pulsar Respaldar/Restaurar. No se registran tokens ni contenido del respaldo.

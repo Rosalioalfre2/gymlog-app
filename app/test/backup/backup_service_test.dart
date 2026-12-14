@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gymlog/data/database.dart';
 import 'package:gymlog/features/backup/backup_service.dart';
 import 'package:gymlog/units.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/sqlite3.dart' as sql;
 
 void main() {
   late Directory tmp;
@@ -27,7 +29,7 @@ void main() {
       dbFile: dbFile,
       photosDir: Directory('${tmp.path}/photos'),
       workDir: Directory('${tmp.path}/work'),
-      reopenDatabase: () async => db = openDb(),
+      reopenDatabase: (_) async => db = openDb(),
     );
   });
 
@@ -260,5 +262,280 @@ void main() {
     expect(await service.lastBackup(), isNull);
     await service.markBackedUp();
     expect(await service.lastBackup(), isNotNull);
+  });
+
+  Uint8List sqliteOf(File zip) => ZipDecoder()
+      .decodeBytes(zip.readAsBytesSync())
+      .firstWhere((f) => f.name == 'gymlog.sqlite')
+      .content;
+
+  group('recoverInterruptedRestore', () {
+    test('sin base y con .bak: recupera la base anterior', () async {
+      await db
+          .into(db.gyms)
+          .insert(GymsCompanion.insert(name: 'A', unit: WeightUnit.kg));
+      await db.close();
+      dbFile.renameSync('${dbFile.path}.bak');
+      File('${dbFile.path}.new').writeAsBytesSync([1]);
+      await recoverInterruptedRestore(tmp);
+      expect(dbFile.existsSync(), isTrue);
+      expect(File('${dbFile.path}.bak').existsSync(), isFalse);
+      expect(File('${dbFile.path}.new').existsSync(), isFalse);
+      db = openDb();
+      expect(await gymNames(), ['A']);
+    });
+
+    test('sin base y solo .new: lo usa', () async {
+      await gymNames();
+      await db.close();
+      dbFile.renameSync('${dbFile.path}.new');
+      await recoverInterruptedRestore(tmp);
+      expect(dbFile.existsSync(), isTrue);
+      db = openDb();
+    });
+
+    test('con base: no toca nada', () async {
+      await db
+          .into(db.gyms)
+          .insert(GymsCompanion.insert(name: 'A', unit: WeightUnit.kg));
+      File('${dbFile.path}.bak').writeAsBytesSync([7]);
+      await recoverInterruptedRestore(tmp);
+      expect(File('${dbFile.path}.bak').existsSync(), isTrue);
+      expect(await gymNames(), ['A']);
+    });
+
+    test('.bak previo no se borra si la base actual no abre', () async {
+      final zip = await goodBackup();
+      File('${dbFile.path}.bak').writeAsBytesSync([7, 7]);
+      dbFile.writeAsBytesSync(List.filled(2048, 1));
+      await expectLater(
+        service.restoreBackup(zip),
+        throwsA(
+          isA<BackupException>().having(
+            (e) => e.message,
+            'm',
+            contains('pendiente'),
+          ),
+        ),
+      );
+      expect(File('${dbFile.path}.bak').readAsBytesSync(), [7, 7]);
+    });
+  });
+
+  test('si reopen falla: revierte al .bak, reabre y avisa', () async {
+    final zip = await goodBackup();
+    await db
+        .into(db.gyms)
+        .insert(GymsCompanion.insert(name: 'Posterior', unit: WeightUnit.kg));
+    final msgs = <String>[];
+    var calls = 0;
+    service = BackupService(
+      db: db,
+      dbFile: dbFile,
+      photosDir: Directory('${tmp.path}/photos'),
+      workDir: Directory('${tmp.path}/work'),
+      reopenDatabase: (m) async {
+        msgs.add(m);
+        if (calls++ == 0) throw StateError('migración rota');
+        db = openDb();
+      },
+    );
+    await expectLater(
+      service.restoreBackup(zip),
+      throwsA(isA<BackupException>()),
+    );
+    expect(msgs, ['Datos restaurados', contains('conservaron')]);
+    expect(await gymNames(), ['Smart Fit', 'Posterior']);
+    expect(File('${dbFile.path}.bak').existsSync(), isFalse);
+  });
+
+  test('suspendUi se llama antes de cerrar la base', () async {
+    final zip = await goodBackup();
+    var suspended = false;
+    service = BackupService(
+      db: db,
+      dbFile: dbFile,
+      photosDir: Directory('${tmp.path}/photos'),
+      workDir: Directory('${tmp.path}/work'),
+      suspendUi: () async => suspended = true,
+      reopenDatabase: (_) async {
+        expect(suspended, isTrue);
+        db = openDb();
+      },
+    );
+    await service.restoreBackup(zip);
+    expect(suspended, isTrue);
+  });
+
+  test('prefs: unidad, compartir y gimnasio activo por nombre', () async {
+    SharedPreferences.setMockInitialValues({
+      'preferred_unit': 'lb',
+      'share.perfil': false,
+      'share.period': 2,
+      'otra_cosa': 'x',
+    });
+    final sp = await SharedPreferences.getInstance();
+    await db
+        .into(db.gyms)
+        .insert(GymsCompanion.insert(name: 'Otro', unit: WeightUnit.kg));
+    final id = await db
+        .into(db.gyms)
+        .insert(GymsCompanion.insert(name: 'Smart Fit', unit: WeightUnit.lb));
+    await sp.setInt('active_gym_id', id);
+    service = BackupService(
+      db: db,
+      dbFile: dbFile,
+      photosDir: Directory('${tmp.path}/photos'),
+      workDir: Directory('${tmp.path}/work'),
+      prefs: sp,
+      reopenDatabase: (_) async => db = openDb(),
+    );
+    final zip = await service.createBackup();
+    final names = ZipDecoder()
+        .decodeBytes(zip.readAsBytesSync())
+        .map((f) => f.name);
+    expect(names, contains('prefs.json'));
+
+    // Otro dispositivo: ids distintos y preferencias distintas.
+    await db.delete(db.gyms).go();
+    await db
+        .into(db.gyms)
+        .insert(GymsCompanion.insert(name: 'Relleno', unit: WeightUnit.kg));
+    await sp.setString('preferred_unit', 'kg');
+    await sp.setBool('share.perfil', true);
+    await sp.setInt('active_gym_id', 1);
+    await service.restoreBackup(zip);
+
+    expect(sp.getString('preferred_unit'), 'lb');
+    expect(sp.getBool('share.perfil'), false);
+    expect(sp.getInt('share.period'), 2);
+    final gym = await (db.select(
+      db.gyms,
+    )..where((g) => g.name.equals('Smart Fit'))).getSingle();
+    expect(sp.getInt('active_gym_id'), gym.id);
+  });
+
+  test('foto que ya no existe se omite sin fallar', () async {
+    await db
+        .into(db.profiles)
+        .insert(
+          ProfilesCompanion.insert(
+            id: const Value(1),
+            name: 'C',
+            photoPath: Value('${tmp.path}/no_existe.jpg'),
+          ),
+        );
+    final zip = await service.createBackup();
+    final names = ZipDecoder()
+        .decodeBytes(zip.readAsBytesSync())
+        .map((f) => f.name);
+    expect(names.where((n) => n.startsWith('photos/')), isEmpty);
+  });
+
+  test('base con datos inconsistentes (foreign_key_check) rechazada', () async {
+    final src = sqliteOf(await goodBackup());
+    final f = File('${tmp.path}/fk.sqlite')..writeAsBytesSync(src);
+    final d = sql.sqlite3.open(f.path);
+    d.execute('PRAGMA foreign_keys = OFF');
+    d.execute(
+      "INSERT INTO workout (date, time_slot, gym_id) VALUES (1, 'tarde', 999)",
+    );
+    d.close();
+    final zip = zipOf({
+      'gymlog.sqlite': f.readAsBytesSync(),
+    }, schema: db.schemaVersion);
+    await expectLater(
+      service.restoreBackup(zip),
+      throwsA(
+        isA<BackupException>().having(
+          (e) => e.message,
+          'm',
+          contains('inconsistentes'),
+        ),
+      ),
+    );
+    expect(await gymNames(), ['Smart Fit']);
+  });
+
+  test('base sin las 6 tablas rechazada', () async {
+    final f = File('${tmp.path}/min.sqlite');
+    final d = sql.sqlite3.open(f.path);
+    d.execute('CREATE TABLE gym (id INTEGER PRIMARY KEY)');
+    d.execute('PRAGMA user_version = 1');
+    d.close();
+    final zip = zipOf({'gymlog.sqlite': f.readAsBytesSync()}, schema: 1);
+    await expectLater(
+      service.restoreBackup(zip),
+      throwsA(
+        isA<BackupException>().having(
+          (e) => e.message,
+          'm',
+          contains('faltan tablas'),
+        ),
+      ),
+    );
+  });
+
+  test('límites: demasiadas entradas o demasiado grande', () async {
+    final sqlite = sqliteOf(await goodBackup());
+    BackupService limited({
+      int entries = 2000,
+      int bytes = 500 * 1024 * 1024,
+    }) => BackupService(
+      db: db,
+      dbFile: dbFile,
+      photosDir: Directory('${tmp.path}/photos'),
+      workDir: Directory('${tmp.path}/work'),
+      maxEntries: entries,
+      maxUncompressedBytes: bytes,
+    );
+    final many = zipOf({
+      'gymlog.sqlite': sqlite,
+      for (var i = 0; i < 5; i++) 'photos/$i.jpg': [i],
+    });
+    await expectLater(
+      limited(entries: 4).restoreBackup(many),
+      throwsA(
+        isA<BackupException>().having(
+          (e) => e.message,
+          'm',
+          contains('demasiados'),
+        ),
+      ),
+    );
+    final big = zipOf({'gymlog.sqlite': sqlite}, name: 'big.zip');
+    await expectLater(
+      limited(bytes: 1000).restoreBackup(big),
+      throwsA(
+        isA<BackupException>().having(
+          (e) => e.message,
+          'm',
+          contains('grande'),
+        ),
+      ),
+    );
+    expect(await gymNames(), ['Smart Fit']);
+  });
+
+  test('fotos por encima del límite: error claro al respaldar', () async {
+    final photo = File('${tmp.path}/g.jpg')
+      ..writeAsBytesSync(List.filled(100, 1));
+    await db
+        .into(db.profiles)
+        .insert(
+          ProfilesCompanion.insert(
+            id: const Value(1),
+            name: 'C',
+            photoPath: Value(photo.path),
+          ),
+        );
+    final small = BackupService(
+      db: db,
+      dbFile: dbFile,
+      photosDir: Directory('${tmp.path}/photos'),
+      workDir: Directory('${tmp.path}/work'),
+      maxPhotosBytes: 10,
+    );
+    await expectLater(small.createBackup(), throwsA(isA<BackupException>()));
   });
 }

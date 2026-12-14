@@ -41,6 +41,8 @@ class _BackupSectionState extends State<BackupSection> {
             photosDir: Directory('${docs.path}/photos'),
             workDir: tmp,
             reopenDatabase: AppRoot.reopen,
+            suspendUi: AppRoot.suspend,
+            prefs: AppScope.of(context).prefs.sharedPreferences,
           ),
           gateway: GoogleDriveGateway(),
         );
