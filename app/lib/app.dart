@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import 'data/database.dart';
 import 'features/catalog/catalog_screen.dart';
+import 'features/workout/home_screen.dart';
+import 'features/workout/routes.dart';
 import 'theme.dart';
 
 /// Base de datos compartida; la abre main() antes de arrancar la app.
@@ -22,9 +24,10 @@ const _tabs = [
   _Tab('/ajustes', 'Ajustes', Icons.settings_outlined),
 ];
 
-final router = GoRouter(
+GoRouter buildRouter() => GoRouter(
   initialLocation: '/inicio',
   routes: [
+    ...workoutRoutes,
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => Scaffold(
         body: shell,
@@ -43,15 +46,19 @@ final router = GoRouter(
           StatefulShellBranch(routes: [
             GoRoute(
               path: t.path,
-              builder: (_, _) => t.path == '/catalogo'
-                  ? CatalogScreen(db: appDb)
-                  : Center(child: Text(t.label)),
+              builder: (_, _) => switch (t.path) {
+                '/inicio' => const HomeScreen(),
+                '/catalogo' => CatalogScreen(db: appDb),
+                _ => Center(child: Text(t.label)),
+              },
             ),
           ]),
       ],
     ),
   ],
 );
+
+final router = buildRouter();
 
 class GymLogApp extends StatelessWidget {
   const GymLogApp({super.key});

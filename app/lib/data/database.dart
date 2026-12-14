@@ -44,6 +44,8 @@ class Workouts extends Table {
   TextColumn get timeSlot => textEnum<TimeSlot>()();
   IntColumn get gymId => integer().references(Gyms, #id)();
   TextColumn get notes => text().nullable()();
+  // Null = entrenamiento en curso (se ofrece continuarlo al reabrir la app).
+  DateTimeColumn get finishedAt => dateTime().nullable()();
 }
 
 class WorkoutExercises extends Table {
@@ -92,13 +94,20 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
         // Agregar aquí un `if (from < N)` por cada subida de schemaVersion.
-        onUpgrade: (m, from, to) async {},
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(workouts, workouts.finishedAt);
+            // Lo ya registrado antes de v2 cuenta como terminado.
+            await customStatement(
+                'UPDATE workout SET finished_at = date WHERE finished_at IS NULL');
+          }
+        },
         beforeOpen: (details) => customStatement('PRAGMA foreign_keys = ON'),
       );
 }

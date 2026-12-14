@@ -1,0 +1,238 @@
+import 'package:drift/drift.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../data/database.dart';
+import '../../data/repositories.dart';
+import '../../units.dart';
+import 'sets.dart';
+
+/// Lo que el feature catálogo provee: abre el selector y devuelve el ejercicio.
+typedef ExercisePicker = Future<Exercise?> Function(BuildContext context);
+
+class SessionItem {
+  const SessionItem(this.entry, this.exercise, this.sets);
+  final WorkoutExercise entry;
+  final Exercise exercise;
+  final List<SetEntry> sets;
+}
+
+class WorkoutSummary {
+  const WorkoutSummary(this.workout, this.exercises, this.sets, this.muscles);
+  final Workout workout;
+  final int exercises;
+  final int sets;
+  final List<String> muscles;
+}
+
+/// Consultas y escrituras del registro de entrenamientos sobre los
+/// repositorios existentes. Toda serie se escribe al instante en SQLite.
+class WorkoutStore {
+  WorkoutStore(this.db)
+    : gyms = GymRepository(db),
+      workouts = WorkoutRepository(db),
+      sets = SetRepository(db),
+      profile = ProfileRepository(db);
+
+  final AppDatabase db;
+  final GymRepository gyms;
+  final WorkoutRepository workouts;
+  final SetRepository sets;
+  final ProfileRepository profile;
+
+  /// Sube con cada escritura; las pantallas que listan datos lo escuchan.
+  final changes = ValueNotifier<int>(0);
+  T _bump<T>(T v) {
+    changes.value++;
+    return v;
+  }
+
+  /// Gimnasio del último entrenamiento; si no hay, el primero; si no hay
+  /// ninguno, crea "Mi gimnasio" en kg.
+  Future<Gym> activeGym() async {
+    final last = await workouts.recent(limit: 1);
+    if (last.isNotEmpty) {
+      final g = await gyms.byId(last.first.gymId);
+      if (g != null) return g;
+    }
+    final all = await gyms.all();
+    if (all.isNotEmpty) return all.first;
+    final id = await gyms.add('Mi gimnasio', WeightUnit.kg);
+    return (await gyms.byId(id))!;
+  }
+
+  Future<int> start(DateTime day, TimeSlot slot, int gymId) async =>
+      _bump(await workouts.add(dayOf(day), slot, gymId));
+
+  Future<Workout?> workout(int id) =>
+      (db.select(db.workouts)..where((w) => w.id.equals(id))).getSingleOrNull();
+
+  Future<Workout?> unfinished() =>
+      (db.select(db.workouts)
+            ..where((w) => w.finishedAt.isNull())
+            ..orderBy([(w) => OrderingTerm.desc(w.id)])
+            ..limit(1))
+          .getSingleOrNull();
+
+  /// Termina el entrenamiento; si no tiene ejercicios lo descarta.
+  Future<void> finish(int id) async {
+    if ((await workouts.exercisesOf(id)).isEmpty) {
+      await (db.delete(db.workouts)..where((w) => w.id.equals(id))).go();
+    } else {
+      await (db.update(db.workouts)..where((w) => w.id.equals(id))).write(
+        WorkoutsCompanion(finishedAt: Value(DateTime.now())),
+      );
+    }
+    _bump(null);
+  }
+
+  Future<List<SessionItem>> items(int workoutId) async {
+    final out = <SessionItem>[];
+    for (final we in await workouts.exercisesOf(workoutId)) {
+      final ex = await (db.select(
+        db.exercises,
+      )..where((e) => e.id.equals(we.exerciseId))).getSingle();
+      out.add(SessionItem(we, ex, await sets.of(we.id)));
+    }
+    return out;
+  }
+
+  Future<int> addExercise(int workoutId, int exerciseId) async {
+    final n = (await workouts.exercisesOf(workoutId)).length;
+    return _bump(await workouts.addExercise(workoutId, exerciseId, n));
+  }
+
+  Future<void> removeExercise(int workoutId, int weId) async {
+    await (db.delete(
+      db.workoutExercises,
+    )..where((x) => x.id.equals(weId))).go();
+    await _renumber(workoutId);
+    _bump(null);
+  }
+
+  /// [order] = ids de workout_exercise en el orden nuevo.
+  Future<void> reorder(List<int> order) async {
+    await db.transaction(() async {
+      for (var i = 0; i < order.length; i++) {
+        await (db.update(db.workoutExercises)
+              ..where((x) => x.id.equals(order[i])))
+            .write(WorkoutExercisesCompanion(position: Value(i)));
+      }
+    });
+    _bump(null);
+  }
+
+  Future<void> _renumber(int workoutId) async =>
+      reorder([for (final x in await workouts.exercisesOf(workoutId)) x.id]);
+
+  Future<SetEntry> addSet(int weId, int reps, EnteredWeight? w) async {
+    final n = (await sets.of(weId)).length;
+    final id = await sets.add(weId, n, reps, w);
+    _bump(null);
+    return (db.select(
+      db.setEntries,
+    )..where((s) => s.id.equals(id))).getSingle();
+  }
+
+  Future<void> updateSet(int id, int reps, EnteredWeight? w) async {
+    await (db.update(db.setEntries)..where((s) => s.id.equals(id))).write(
+      SetEntriesCompanion(
+        reps: Value(reps),
+        weightKg: Value(w?.kg),
+        enteredWeight: Value(w?.value),
+        enteredUnit: Value(w?.unit),
+      ),
+    );
+    _bump(null);
+  }
+
+  Future<void> deleteSet(int weId, int id) async {
+    await (db.delete(db.setEntries)..where((s) => s.id.equals(id))).go();
+    await db.transaction(() async {
+      final rest = await sets.of(weId);
+      for (var i = 0; i < rest.length; i++) {
+        await (db.update(db.setEntries)..where((s) => s.id.equals(rest[i].id)))
+            .write(SetEntriesCompanion(idx: Value(i)));
+      }
+    });
+    _bump(null);
+  }
+
+  /// Modo "Igual para todas": reemplaza las series por [n] filas iguales.
+  Future<void> replaceSets(int weId, int n, int reps, EnteredWeight? w) async {
+    await db.transaction(() async {
+      await (db.delete(
+        db.setEntries,
+      )..where((s) => s.workoutExerciseId.equals(weId))).go();
+      for (var i = 0; i < n; i++) {
+        await sets.add(weId, i, reps, w);
+      }
+    });
+    _bump(null);
+  }
+
+  /// Última serie con peso de [exerciseId] en otro entrenamiento.
+  Future<SetEntry?> lastWeighted(int exerciseId, int exceptWorkoutId) async {
+    final q =
+        db.select(db.setEntries).join([
+            innerJoin(
+              db.workoutExercises,
+              db.workoutExercises.id.equalsExp(db.setEntries.workoutExerciseId),
+            ),
+            innerJoin(
+              db.workouts,
+              db.workouts.id.equalsExp(db.workoutExercises.workoutId),
+            ),
+          ])
+          ..where(
+            db.workoutExercises.exerciseId.equals(exerciseId) &
+                db.workouts.id.equals(exceptWorkoutId).not() &
+                db.setEntries.weightKg.isNotNull(),
+          )
+          ..orderBy([
+            OrderingTerm.desc(db.workouts.date),
+            OrderingTerm.desc(db.workouts.id),
+            OrderingTerm.desc(db.setEntries.idx),
+          ])
+          ..limit(1);
+    final r = await q.getSingleOrNull();
+    return r?.readTable(db.setEntries);
+  }
+
+  Future<WorkoutSummary> summary(Workout w) async {
+    final items = await this.items(w.id);
+    final muscles = <String>{
+      for (final i in items)
+        for (final m in i.exercise.primaryMuscles.split(','))
+          if (m.trim().isNotEmpty) m.trim(),
+    };
+    return WorkoutSummary(
+      w,
+      items.length,
+      items.fold(0, (a, i) => a + i.sets.length),
+      muscles.toList(),
+    );
+  }
+
+  Future<List<Workout>> finishedSince(DateTime from, {int? limit}) =>
+      (db.select(db.workouts)
+            ..where(
+              (w) =>
+                  w.finishedAt.isNotNull() & w.date.isBiggerOrEqualValue(from),
+            )
+            ..orderBy([
+              (w) => OrderingTerm.desc(w.date),
+              (w) => OrderingTerm.desc(w.id),
+            ])
+            ..limit(limit ?? 1000))
+          .get();
+
+  Future<List<Workout>> lastFinished(int n) =>
+      (db.select(db.workouts)
+            ..where((w) => w.finishedAt.isNotNull())
+            ..orderBy([
+              (w) => OrderingTerm.desc(w.date),
+              (w) => OrderingTerm.desc(w.id),
+            ])
+            ..limit(n))
+          .get();
+}
