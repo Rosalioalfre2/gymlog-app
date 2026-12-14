@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymlog/app.dart';
 import 'package:gymlog/data/database.dart';
-import 'package:gymlog/features/catalog/catalog_data.dart';
 import 'package:gymlog/features/workout/home_screen.dart';
 import 'package:gymlog/features/workout/widgets.dart';
 import 'package:gymlog/features/workout/workout_scope.dart';
@@ -26,8 +25,9 @@ Future<void> pumpApp(
   WorkoutStore store, {
   Size size = const Size(390, 844),
 }) async {
-  await tester.binding.setSurfaceSize(size);
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     WorkoutScope(
       store: store,
@@ -81,13 +81,6 @@ void main() {
     await settle(tester);
     return (w, we);
   }
-
-  test('equipo en español, desconocido tal cual', () {
-    expect(equipmentLabel('body only'), 'Peso corporal');
-    expect(equipmentLabel('dumbbell'), 'Mancuerna');
-    expect(equipmentLabel('kettlebells'), 'Pesa rusa');
-    expect(equipmentLabel('rareza'), 'rareza');
-  });
 
   testWidgets('músculos y equipo en español en sesión, series e Inicio', (
     tester,
@@ -235,8 +228,8 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(ReorderableListView),
-          matching: find.text(t),
-          skipOffstage: false, // dentro del scroll, aunque haya que bajar
+          matching: find.text(t, skipOffstage: false),
+          skipOffstage: false,
         ),
         findsOneWidget,
       );

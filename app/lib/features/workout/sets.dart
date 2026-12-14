@@ -120,9 +120,11 @@ String relativeDay(DateTime d, DateTime now) {
   return '${n[0].toUpperCase()}${n.substring(1, 3)} ${d.day}';
 }
 
+String _capital(String s) => '${s[0].toUpperCase()}${s.substring(1)}';
+
 /// "Pecho · Bíceps · Mancuerna": músculos y equipo en español. Sin equipo
 /// (ejercicio propio) usa el tipo.
 String exerciseLine(Exercise ex) => [
   for (final m in splitMuscles(ex.primaryMuscles)) muscleLabel(m),
-  ex.equipment == null ? kindLabels[ex.kind]! : equipmentLabel(ex.equipment!),
+  _capital(equipmentLabel(ex)),
 ].join(' · ');
