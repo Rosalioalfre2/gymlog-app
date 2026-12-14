@@ -23,20 +23,18 @@ App Flutter (Android e iOS) para registrar entrenamientos de gimnasio. Sin cuent
 7. Fechas: para diferencias de días usar `daysBetween` (`app/lib/features/workout/sets.dart`), nunca `Duration.inDays`, por los cambios de horario.
 8. Las traducciones de músculos y equipo viven en `app/lib/features/catalog/catalog_data.dart` (`muscleLabel`, `equipmentLabel`). No crear copias.
 
-## Estado al cerrar la sesión de Claude
+## Estado actual (v0.1.0 publicada)
 
-Todo el trabajo de las ramas de Orca está integrado en `main`: base de la app, catálogo, entrenamiento, reporte y progreso, gimnasios, perfil, compartir progreso, respaldo en Drive (con correcciones de seguridad), icono y nombre, documentación, capturas (`docs/img/`) y las correcciones de la revisión de datos y del probador (español, modos de series, gimnasio activo, validación, catálogo con filtros compactos y botón "+", compartir con formato y tarjeta corregidos).
+Todo el trabajo de las ramas de Orca está integrado en `main`: base de la app, catálogo, entrenamiento, reporte y progreso, gimnasios, perfil, compartir progreso, respaldo en Drive (con correcciones de seguridad), icono y nombre, documentación, capturas (`docs/img/`), las correcciones de la revisión de datos y del probador (español, modos de series, gimnasio activo, validación, catálogo con filtros compactos y botón "+", compartir con formato y tarjeta corregidos), la liberación del listener de refresh en `WorkoutStore` (`dispose` desde `AppRoot`) y `docs/plan.html` actualizado con la fase 6 cerrada.
 
-Verificado: 157 pruebas en verde (también con `TZ=America/New_York`), `flutter analyze` limpio, APK debug y release compilan. Probada en emulador Android 36 con datos ficticios.
+Verificado: 159 pruebas en verde (también con `TZ=America/New_York`), `flutter analyze` limpio, APK debug y release compilan. Probada en emulador Android 36 con datos ficticios.
 
 Sin probar nunca: respaldo real contra Google Drive (faltan credenciales), cámara y galería, hoja de compartir y guardado en galería en un dispositivo real, y cualquier compilación de iOS fuera de la verificación `--no-codesign` de CI.
 
-## Pendiente, en este orden
+## Pendiente
 
 1. Hecho: el Release `v0.1.0` está publicado (https://github.com/Rosalioalfre2/gymlog-app/releases/tag/v0.1.0) con `gymlog-v0.1.0.apk`, `gymlog-v0.1.0.aab` y `SHA256SUMS-v0.1.0.txt`. Las sumas coinciden y el APK está firmado con la clave de release (`CN=GymLog, O=roa`, SHA-256 `9d1aeb07e5f29657d61587cf3ef0baab32ac076b56282729f4b849a9f95bd894`). Para una nueva versión: subir `version` en `app/pubspec.yaml`, `git tag vX.Y.Z && git push origin vX.Y.Z`.
 2. Instalar el APK en un teléfono real y probar lo de la sección "Sin probar nunca".
-3. Actualizar `docs/plan.html` con el estado final (fase 6 cerrada).
-4. Pequeño pendiente conocido: el listener de refresh de `WorkoutStore` no se quita si el store se recrea al restaurar un respaldo (`app/lib/features/workout/workout_store.dart`).
 
 ## Lo que solo puede hacer el dueño
 

@@ -113,6 +113,6 @@ void main() {
     await prefs.setActiveGymId(42);
     await t.pump();
     await t.pumpWidget(const SizedBox());
-    await prefs.setActiveGymId(null);
+    await prefs.setActiveGymId(43);
   });
 }

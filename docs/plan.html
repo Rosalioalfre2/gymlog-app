@@ -40,20 +40,20 @@
 <p class="mut">App Flutter + SQLite para registrar entrenamientos. Sin login. Respaldo opcional en Google Drive. Diseños: <code>design/gymlog.figcraft</code> (12 pantallas). Requisitos: <code>docs/requisitos.md</code>.</p>
 <nav><a href="#estado">Punto de partida</a><a href="#fases">Fases</a><a href="#github">GitHub</a><a href="#agentes">Subagentes</a><a href="#pruebas">Pruebas</a><a href="#riesgos">Riesgos</a><a href="#decisiones">Decisiones</a></nav>
 
-<h2 id="estado">Punto de partida</h2>
+<h2 id="estado">Estado actual (v0.1.0 publicada)</h2>
 <div class="grid">
-  <div class="card"><h3>Ya listo</h3>
-    <ul><li>Diseños de 12 pantallas en FigCraft</li><li>Modelo de datos y requisitos</li><li>Flutter, Dart, Android SDK y <code>adb</code> instalados en esta máquina</li><li>Carpeta <code>GymLog</code> aún sin <code>git</code></li></ul></div>
-  <div class="card hl"><h3>Límite importante: iOS</h3>
-    <p>Esta máquina es Linux. Flutter <b>no puede compilar para iOS sin macOS + Xcode</b>. Se desarrolla y prueba en Android; iOS se compila en GitHub Actions con un runner macOS. El código es el mismo.</p></div>
-  <div class="card"><h3>Sin verificar aún</h3>
-    <ul><li>Licencia de las imágenes de free-exercise-db (los datos son Unlicense)</li><li>Que el scope <code>drive.file</code> baste para listar backups propios</li></ul></div>
+  <div class="card hl"><h3>Completado <span class="tag a">v0.1.0</span></h3>
+    <ul><li>Fases 0 a 6 integradas en <code>main</code> (repositorio público <code>Rosalioalfre2/gymlog-app</code>, licencia MIT)</li><li>Catálogo de 887 ejercicios (Unlicense, sin imágenes por licencia dudosa) + ejercicios propios con foto</li><li>Registro de entrenamientos, modos de series, conversión kg↔lb, reporte mensual, progreso, compartir PNG y respaldo en Drive</li><li>CI en verde (159 pruebas, <code>flutter analyze</code> limpio) y Release <code>v0.1.0</code> publicado con APK/AAB firmados, sumas SHA-256 y verificación iOS</li></ul></div>
+  <div class="card"><h3>Límite importante: iOS</h3>
+    <p>Esta máquina es Linux. Flutter <b>no puede compilar para iOS sin macOS + Xcode</b>. GitHub Actions verifica la compilación iOS (<code>--no-codesign</code>) en un runner macOS; distribuir un <code>.ipa</code> requiere cuenta de Apple Developer.</p></div>
+  <div class="card"><h3>Pendiente solo del dueño</h3>
+    <ul><li>Respaldar el keystore de Android fuera de GitHub y de este equipo</li><li>Crear proyecto de Google Cloud y clientes OAuth para probar el respaldo real en Drive</li><li>Probar en un teléfono real cámara, galería, hoja de compartir y Drive</li></ul></div>
 </div>
 
 <h2 id="fases">Fases</h2>
 
 <div class="phase"><div class="num">0</div><div class="card">
-  <h3>Cimientos <span class="tag">1 sesión</span></h3>
+  <h3>Cimientos <span class="tag a">hecho</span></h3>
   <ul>
     <li><code>flutter create</code> en <code>GymLog/app</code>, Android + iOS, id <code>com.roa.gymlog</code></li>
     <li>Tema oscuro con los colores del diseño: fondo <code>#0B0D10</code>, tarjeta <code>#151A20</code>, acento <code>#C6F432</code></li>
@@ -64,7 +64,7 @@
 </div></div>
 
 <div class="phase"><div class="num">1</div><div class="card">
-  <h3>Datos y conversión de unidades <span class="tag">1 sesión</span></h3>
+  <h3>Datos y conversión de unidades <span class="tag a">hecho</span></h3>
   <ul>
     <li>Tablas <code>gym</code>, <code>exercise</code>, <code>workout</code>, <code>workout_exercise</code>, <code>set_entry</code>, <code>profile</code> con <code>drift</code> y migraciones versionadas</li>
     <li>Módulo de unidades: guarda <code>weight_kg</code> y el valor ingresado; 1 lb = 0.45359237 kg</li>
@@ -74,7 +74,7 @@
 </div></div>
 
 <div class="phase"><div class="num">2</div><div class="card">
-  <h3>Catálogo <span class="tag">1–2 sesiones</span></h3>
+  <h3>Catálogo <span class="tag a">hecho</span></h3>
   <ul>
     <li><b>Primero:</b> confirmar licencia de free-exercise-db leyendo el repositorio. Si no sirve, usar otra fuente o catálogo propio mínimo.</li>
     <li>Script único que convierte el JSON a un asset compacto y mapea músculos a Brazo / Pierna / Pecho / Espalda / Hombro / Core</li>
@@ -86,7 +86,7 @@
 </div></div>
 
 <div class="phase"><div class="num">3</div><div class="card hl">
-  <h3>Registrar entrenamiento (el núcleo) <span class="tag a">prioridad</span> <span class="tag">2 sesiones</span></h3>
+  <h3>Registrar entrenamiento (el núcleo) <span class="tag a">hecho</span></h3>
   <ul>
     <li>Pantallas 1, 2, 3, 6, 6b: inicio, día + horario, sesión activa, series, "Igual para todas"</li>
     <li>"Igual para todas" genera N filas editables; editar una fila después no rompe las demás</li>
@@ -98,7 +98,7 @@
 </div></div>
 
 <div class="phase"><div class="num">4</div><div class="card">
-  <h3>Reporte, progreso y perfil <span class="tag">1–2 sesiones</span></h3>
+  <h3>Reporte, progreso y perfil <span class="tag a">hecho</span></h3>
   <ul>
     <li>Calendario de calor: consulta agrupada por día; niveles 0, 1–9, 10–19, 20+ series</li>
     <li>Racha y estadísticas del mes; músculos más trabajados</li>
@@ -109,7 +109,7 @@
 </div></div>
 
 <div class="phase"><div class="num">5</div><div class="card">
-  <h3>Respaldo en Google Drive <span class="tag w">requiere tus credenciales</span> <span class="tag">1–2 sesiones</span></h3>
+  <h3>Respaldo en Google Drive <span class="tag a">hecho</span> <span class="tag w">falta probar con OAuth real</span></h3>
   <ul>
     <li>Empaquetar SQLite + fotos en un <code>.zip</code> con copia consistente de la base (no copiar el archivo en uso)</li>
     <li><code>google_sign_in</code> + <code>googleapis</code>, scope <code>drive.file</code>, carpeta "GymLog"</li>
@@ -120,7 +120,7 @@
 </div></div>
 
 <div class="phase"><div class="num">6</div><div class="card">
-  <h3>Pulido y entrega <span class="tag">1 sesión</span></h3>
+  <h3>Pulido y entrega <span class="tag a">hecho — v0.1.0</span></h3>
   <ul>
     <li>Estados vacíos, errores legibles, textos en español</li>
     <li>Iconos reales en la barra (hoy son círculos en el diseño)</li>
