@@ -67,17 +67,20 @@ class _ReportScreenState extends State<ReportScreen> {
           : ListView(
               padding: const EdgeInsets.all(24),
               children: [
-                Row(
-                  children: [
-                    _Stat('${d.workouts}', 'Entrenos', accent: true),
-                    const SizedBox(width: 10),
-                    _Stat(
-                      d.streak == 1 ? '1 día' : '${d.streak} días',
-                      'Racha actual',
-                    ),
-                    const SizedBox(width: 10),
-                    _Stat('${d.totalSets}', 'Series'),
-                  ],
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _Stat('${d.workouts}', 'Entrenos', accent: true),
+                      const SizedBox(width: 10),
+                      _Stat(
+                        d.streak == 1 ? '1 día' : '${d.streak} días',
+                        'Racha actual',
+                      ),
+                      const SizedBox(width: 10),
+                      _Stat('${d.totalSets}', 'Series'),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 20),
                 HeatCalendar(

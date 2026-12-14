@@ -26,8 +26,8 @@ class ProfileAvatar extends StatelessWidget {
       label: hasPhoto
           ? 'Foto de perfil'
           : noName
-              ? 'Perfil sin nombre'
-              : 'Inicial del perfil: $initial',
+          ? 'Perfil sin nombre'
+          : 'Inicial del perfil: $initial',
       excludeSemantics: true,
       child: Container(
         width: size,
@@ -43,15 +43,19 @@ class ProfileAvatar extends StatelessWidget {
         child: hasPhoto
             ? null
             : noName
-                ? Icon(Icons.person, color: GymColors.sobreAcento, size: size * 0.55)
-                : Text(
-                    initial,
-                    style: TextStyle(
-                      color: GymColors.sobreAcento,
-                      fontSize: size * 0.42,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+            ? Icon(
+                Icons.person,
+                color: GymColors.sobreAcento,
+                size: size * 0.55,
+              )
+            : Text(
+                initial,
+                style: TextStyle(
+                  color: GymColors.sobreAcento,
+                  fontSize: size * 0.42,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
       ),
     );
   }

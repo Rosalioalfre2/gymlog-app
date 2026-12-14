@@ -253,7 +253,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   style: TextStyle(color: GymColors.textoTenue),
                 ),
               )
-            : _Chart(series),
+            : _Chart(series, unit),
       ),
       const SizedBox(height: 16),
       const Text(
@@ -325,50 +325,79 @@ class _Card extends StatelessWidget {
   );
 }
 
+String _dayLabel(DateTime d) =>
+    '${d.day} ${monthNames[d.month - 1].substring(0, 3).toLowerCase()}';
+
+/// Número sin ".0" sobrante, máx. 1 decimal.
+String _num(double v) {
+  final r = double.parse(v.toStringAsFixed(1));
+  return r == r.roundToDouble() ? r.toInt().toString() : r.toString();
+}
+
 class _Chart extends StatelessWidget {
-  const _Chart(this.series);
+  const _Chart(this.series, this.unit);
   final List<(DateTime, double)> series;
+  final WeightUnit unit;
 
   @override
   Widget build(BuildContext context) {
     final t0 = series.first.$1;
+    if (series.length == 1) {
+      final (d, v) = series.first;
+      return Center(
+        child: Text(
+          'Un solo registro: ${_num(v)} ${unit.name} el ${_dayLabel(d)}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+      );
+    }
     final spots = [
-      for (final (d, v) in series)
-        FlSpot(daysBetween(t0, d).toDouble(), v),
+      for (final (d, v) in series) FlSpot(daysBetween(t0, d).toDouble(), v),
     ];
     final last = spots.last.x;
-    String label(double x) {
-      final d = DateTime(t0.year, t0.month, t0.day + x.toInt());
-      return '${d.day} ${monthNames[d.month - 1].substring(0, 3)}';
-    }
+    final maxY = spots.map((p) => p.y).reduce((a, b) => a > b ? a : b);
+    const labelStyle = TextStyle(color: GymColors.textoTenue, fontSize: 12);
 
     return Semantics(
-      label: 'Gráfica de progreso con ${series.length} registros',
+      label:
+          'Gráfica de progreso con ${series.length} registros, '
+          'de ${_num(series.first.$2)} a ${_num(series.last.$2)} ${unit.name}',
       child: LineChart(
         LineChartData(
           minY: 0,
-          gridData: const FlGridData(
+          maxY: maxY,
+          gridData: FlGridData(
             drawVerticalLine: false,
+            horizontalInterval: maxY / 2,
             getDrawingHorizontalLine: _grid,
           ),
           borderData: FlBorderData(show: false),
           titlesData: FlTitlesData(
-            leftTitles: const AxisTitles(),
             topTitles: const AxisTitles(),
             rightTitles: const AxisTitles(),
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 44,
+                interval: maxY / 2,
+                getTitlesWidget: (v, meta) => Text(
+                  _num(v),
+                  style: labelStyle,
+                  textAlign: TextAlign.right,
+                ),
+              ),
+            ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
                 reservedSize: 28,
-                interval: last == 0 ? 1 : last,
+                interval: last,
                 getTitlesWidget: (x, meta) => Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    label(x),
-                    style: const TextStyle(
-                      color: GymColors.textoTenue,
-                      fontSize: 12,
-                    ),
+                    _dayLabel(DateTime(t0.year, t0.month, t0.day + x.toInt())),
+                    style: labelStyle,
                   ),
                 ),
               ),
