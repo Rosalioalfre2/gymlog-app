@@ -1,21 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'app_root.dart';
 import 'data/database.dart';
 import 'features/catalog/catalog_data.dart';
-import 'features/catalog/catalog_screen.dart';
-import 'features/workout/workout_scope.dart';
-import 'features/workout/workout_store.dart';
+import 'features/settings/app_prefs.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   appDb = await AppDatabase.open();
+  final prefs = await AppPrefs.load();
   await ensureCatalogLoaded(appDb);
-  runApp(
-    WorkoutScope(
-      store: WorkoutStore(appDb),
-      pickExercise: (context) => pickExercise(context, appDb),
-      child: const GymLogApp(),
-    ),
-  );
+  runApp(AppRoot(prefs: prefs));
 }

@@ -3,6 +3,11 @@ import 'package:go_router/go_router.dart';
 
 import 'data/database.dart';
 import 'features/catalog/catalog_screen.dart';
+import 'features/gyms/gyms_screen.dart';
+import 'features/report/progress_screen.dart';
+import 'features/report/report_screen.dart';
+import 'features/settings/edit_profile_screen.dart';
+import 'features/settings/settings_screen.dart';
 import 'features/workout/home_screen.dart';
 import 'features/workout/routes.dart';
 import 'theme.dart';
@@ -28,6 +33,9 @@ GoRouter buildRouter() => GoRouter(
   initialLocation: '/inicio',
   routes: [
     ...workoutRoutes,
+    GoRoute(path: '/reporte', builder: (_, _) => const ReportScreen()),
+    GoRoute(path: '/gimnasios', builder: (_, _) => const GymsScreen()),
+    GoRoute(path: '/perfil', builder: (_, _) => const EditProfileScreen()),
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => Scaffold(
         body: shell,
@@ -49,6 +57,8 @@ GoRouter buildRouter() => GoRouter(
               builder: (_, _) => switch (t.path) {
                 '/inicio' => const HomeScreen(),
                 '/catalogo' => CatalogScreen(db: appDb),
+                '/progreso' => const ProgressScreen(),
+                '/ajustes' => const SettingsScreen(),
                 _ => Center(child: Text(t.label)),
               },
             ),
