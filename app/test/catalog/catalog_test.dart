@@ -161,7 +161,11 @@ void main() {
     await settle(t);
     await t.enterText(find.byType(TextField), 'leg press');
     await settle(t);
+    await t.tap(find.byTooltip('Filtros'));
+    await settle(t);
     await t.tap(find.text('Pierna'));
+    await settle(t);
+    await t.tapAt(const Offset(10, 10)); // cierra la hoja
     await settle(t);
     expect(find.byType(ExerciseTile), findsWidgets);
     await t.tap(find.byType(ExerciseTile).first);
@@ -246,6 +250,7 @@ void main() {
     tall(t);
     await t.pumpWidget(app(CreateExerciseScreen(db: db)));
     await t.enterText(find.byType(TextField), 'Remo');
+    await t.tap(find.text('Core'));
     await t.tap(find.text('Guardar ejercicio'));
     await t.tap(find.text('Guardar ejercicio'), warnIfMissed: false);
     await settle(t);
@@ -270,5 +275,167 @@ void main() {
     await SetRepository(db).add(we, 0, 10);
     final r = await lastRecord(db, id, now: DateTime(2026, 3, 9, 0, 30));
     expect(r!.cuando, 'ayer');
+  });
+
+  Future<Widget> openCatalog(
+    WidgetTester t,
+    AppDatabase db, {
+    bool selecting = true,
+  }) async {
+    await t.runAsync(() => ensureCatalogLoaded(db));
+    return app(CatalogScreen(db: db, selecting: selecting));
+  }
+
+  testWidgets('selección: botón + agrega directo; exploración no lo muestra', (
+    t,
+  ) async {
+    final db = memDb();
+    addTearDown(db.close);
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Exercise? picked;
+    await t.pumpWidget(
+      app(
+        Builder(
+          builder: (c) => TextButton(
+            onPressed: () async => picked = await pickExercise(c, db),
+            child: const Text('abrir'),
+          ),
+        ),
+      ),
+    );
+    await t.runAsync(() => ensureCatalogLoaded(db));
+    await t.tap(find.text('abrir'));
+    await settle(t);
+    final btn = find.byTooltip(RegExp(r'^Agregar '));
+    expect(btn, findsWidgets);
+    expect(t.getSize(btn.first).height, greaterThanOrEqualTo(48));
+    await t.tap(btn.first);
+    await settle(t);
+    expect(picked, isNotNull);
+
+    await t.pumpWidget(await openCatalog(t, db, selecting: false));
+    await settle(t);
+    expect(find.byTooltip(RegExp(r'^Agregar ')), findsNothing);
+  });
+
+  testWidgets('catálogo muestra más de 6 ejercicios en pantalla normal', (
+    t,
+  ) async {
+    final db = memDb();
+    addTearDown(db.close);
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(await openCatalog(t, db, selecting: false));
+    await settle(t);
+    final visible = find
+        .byType(ExerciseTile)
+        .evaluate()
+        .where((e) => t.getRect(find.byWidget(e.widget)).bottom <= 844 - 130)
+        .length;
+    expect(visible, greaterThan(6));
+  });
+
+  test('búsqueda por músculo, grupo, equipo y alias en español', () async {
+    final db = memDb();
+    addTearDown(db.close);
+    await ensureCatalogLoaded(db);
+    final all = await ExerciseRepository(db).search('');
+    List<Exercise> f(String q) => filterExercises(all, query: q);
+    expect(f('pecho'), isNotEmpty);
+    expect(f('CUADRICEPS'), isNotEmpty);
+    expect(f('maquina'), isNotEmpty);
+    expect(f('mancuerna'), isNotEmpty);
+    expect(f('barra'), isNotEmpty);
+    expect(f('Brazo'), isNotEmpty);
+    expect(f('sentadilla'), isNotEmpty);
+    final tri = f('triceps');
+    expect(
+      tri.every(
+        (e) => '${e.primaryMuscles},${e.secondaryMuscles}'.contains('triceps'),
+      ),
+      isTrue,
+    );
+    expect(
+      tri.length,
+      all
+          .where(
+            (e) =>
+                '${e.primaryMuscles},${e.secondaryMuscles}'.contains('triceps'),
+          )
+          .length,
+    );
+  });
+
+  testWidgets('ejercicio propio exige al menos un músculo', (t) async {
+    final db = memDb();
+    addTearDown(db.close);
+    tall(t);
+    await t.pumpWidget(app(CreateExerciseScreen(db: db)));
+    await t.enterText(find.byType(TextField), 'Remo');
+    await t.tap(find.text('Guardar ejercicio'));
+    await settle(t);
+    expect(find.text('Elige al menos un músculo'), findsOneWidget);
+    expect(
+      (await t.runAsync(() => ExerciseRepository(db).search('')))!,
+      isEmpty,
+    );
+  });
+
+  testWidgets('editar ejercicio propio cambia nombre, tipo y músculos', (
+    t,
+  ) async {
+    final db = memDb();
+    addTearDown(db.close);
+    final e = (await t.runAsync(() async {
+      await ExerciseRepository(db).add(
+        ExercisesCompanion.insert(
+          name: 'Mio',
+          kind: ExerciseKind.machine,
+          primaryMuscles: const Value('Core'),
+          source: ExerciseSource.custom,
+        ),
+      );
+      return (await ExerciseRepository(db).search('')).single;
+    }))!;
+    tall(t);
+    await t.pumpWidget(app(CreateExerciseScreen(db: db, exercise: e)));
+    await t.enterText(find.byType(TextField), 'Mio 2');
+    await t.tap(find.text('Cable'));
+    await t.tap(find.text('Pecho'));
+    await t.tap(find.text('Guardar ejercicio'));
+    await settle(t);
+    final r = (await t.runAsync(() => ExerciseRepository(db).search('')))!
+        .single;
+    expect(
+      (r.name, r.kind, r.primaryMuscles),
+      ('Mio 2', ExerciseKind.cable, 'Core,Pecho'),
+    );
+  });
+
+  test('borrar ejercicio propio solo sin series', () async {
+    final db = memDb();
+    addTearDown(db.close);
+    final repo = ExerciseRepository(db);
+    Future<int> mk(String n) => repo.add(
+      ExercisesCompanion.insert(
+        name: n,
+        kind: ExerciseKind.machine,
+        source: ExerciseSource.custom,
+      ),
+    );
+    final libre = await mk('Libre');
+    final usado = await mk('Usado');
+    final gym = await GymRepository(db).add('G', WeightUnit.kg);
+    final w = await WorkoutRepository(db)
+        .add(DateTime.now(), TimeSlot.tarde, gym);
+    final we = await WorkoutRepository(db).addExercise(w, usado, 0);
+    await SetRepository(db).add(we, 0, 10);
+    expect(await deleteCustomExercise(db, usado), isFalse);
+    expect(await exerciseHasSets(db, usado), isTrue);
+    expect(await deleteCustomExercise(db, libre), isTrue);
+    expect((await repo.search('')).map((e) => e.name), ['Usado']);
   });
 }
