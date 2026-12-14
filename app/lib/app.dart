@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'data/database.dart';
+import 'features/catalog/catalog_screen.dart';
 import 'theme.dart';
+
+/// Base de datos compartida; la abre main() antes de arrancar la app.
+late AppDatabase appDb;
 
 class _Tab {
   const _Tab(this.path, this.label, this.icon);
@@ -38,7 +43,9 @@ final router = GoRouter(
           StatefulShellBranch(routes: [
             GoRoute(
               path: t.path,
-              builder: (_, _) => Center(child: Text(t.label)),
+              builder: (_, _) => t.path == '/catalogo'
+                  ? CatalogScreen(db: appDb)
+                  : Center(child: Text(t.label)),
             ),
           ]),
       ],
