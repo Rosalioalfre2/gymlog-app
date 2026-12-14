@@ -27,9 +27,12 @@ class ExerciseRepository {
 
   Future<int> add(ExercisesCompanion e) => db.into(db.exercises).insert(e);
 
+  /// `%` y `_` del usuario se buscan literalmente.
   Future<List<Exercise>> search(String query) =>
       (db.select(db.exercises)
-            ..where((e) => e.name.like('%$query%'))
+            ..where((e) => e.name.like(
+                '%${query.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%',
+                escapeChar: r'\'))
             ..orderBy([(e) => OrderingTerm.asc(e.name)]))
           .get();
 }
