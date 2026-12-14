@@ -26,10 +26,14 @@ class CreateExerciseScreen extends StatefulWidget {
   const CreateExerciseScreen({
     super.key,
     required this.db,
+    this.exercise,
     this.pickPhoto,
     this.savePhoto,
   });
   final AppDatabase db;
+
+  /// Si viene, la pantalla edita ese ejercicio propio en vez de crear.
+  final Exercise? exercise;
 
   /// Inyectables para pruebas; por defecto cámara/galería y copia a documentos.
   final Future<String?> Function(ImageSource)? pickPhoto;
@@ -43,9 +47,25 @@ class _CreateExerciseScreenState extends State<CreateExerciseScreen> {
   final _name = TextEditingController();
   ExerciseKind _kind = ExerciseKind.machine;
   final _groups = <String>{};
-  String? _photo; // ruta temporal; se copia al guardar
+  String? _photo; // ruta temporal elegida; se copia al guardar
+  String? _savedImage; // foto ya guardada del ejercicio que se edita
   String? _error;
+  String? _groupsError;
   bool _saving = false;
+
+  bool get _editing => widget.exercise != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.exercise;
+    if (e != null) {
+      _name.text = e.name;
+      _kind = e.kind;
+      _groups.addAll(splitMuscles(e.primaryMuscles));
+      _savedImage = e.image;
+    }
+  }
 
   @override
   void dispose() {
@@ -86,27 +106,49 @@ class _CreateExerciseScreenState extends State<CreateExerciseScreen> {
     setState(() => _saving = true);
     try {
       final repo = ExerciseRepository(widget.db);
-      final existing = (await repo.search('')).map((e) => e.name);
+      final existing = (await repo.search(''))
+          .where((e) => e.id != widget.exercise?.id)
+          .map((e) => e.name);
       final error = validateExerciseName(_name.text, existing);
-      if (error != null) {
+      final groupsError = _groups.isEmpty ? 'Elige al menos un músculo' : null;
+      if (error != null || groupsError != null) {
         setState(() {
           _error = error;
+          _groupsError = groupsError;
           _saving = false;
         });
         return;
       }
       final image = _photo == null
-          ? null
+          ? _savedImage
           : await (widget.savePhoto ?? copyPhotoToDocuments)(_photo!);
-      await repo.add(
-        ExercisesCompanion.insert(
-          name: _name.text.trim(),
-          kind: _kind,
-          primaryMuscles: Value(_groups.join(',')),
-          image: Value(image),
-          source: ExerciseSource.custom,
-        ),
-      );
+      if (_editing) {
+        await (widget.db.update(
+          widget.db.exercises,
+        )..where((x) => x.id.equals(widget.exercise!.id))).write(
+          ExercisesCompanion(
+            name: Value(_name.text.trim()),
+            kind: Value(_kind),
+            primaryMuscles: Value(_groups.join(',')),
+            image: Value(image),
+          ),
+        );
+        if (_photo != null && _savedImage != null) {
+          try {
+            await File(_savedImage!).delete();
+          } catch (_) {} // foto vieja ya ausente: nada que limpiar
+        }
+      } else {
+        await repo.add(
+          ExercisesCompanion.insert(
+            name: _name.text.trim(),
+            kind: _kind,
+            primaryMuscles: Value(_groups.join(',')),
+            image: Value(image),
+            source: ExerciseSource.custom,
+          ),
+        );
+      }
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) setState(() => _saving = false);
@@ -114,15 +156,67 @@ class _CreateExerciseScreenState extends State<CreateExerciseScreen> {
     }
   }
 
+  Future<void> _delete() async {
+    final e = widget.exercise!;
+    if (await exerciseHasSets(widget.db, e.id)) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('No se puede borrar'),
+          content: const Text(
+            'Este ejercicio ya tiene series registradas en tus entrenamientos. '
+            'Borrarlo dejaría esos entrenamientos incompletos.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('Entendido'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('¿Borrar ejercicio?'),
+        content: Text('Se borrará "${e.name}".'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Borrar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (await deleteCustomExercise(widget.db, e.id)) {
+      if (e.image != null) {
+        try {
+          await File(e.image!).delete();
+        } catch (_) {}
+      }
+      if (mounted) Navigator.of(context).pop(true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       backgroundColor: GymColors.fondo,
-      title: const Text(
-        'Ejercicio propio',
+      title: Text(
+        _editing ? 'Editar ejercicio' : 'Ejercicio propio',
         style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
       ),
       toolbarHeight: 72,
+      iconTheme: const IconThemeData(color: GymColors.texto),
     ),
     body: ListView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
@@ -141,9 +235,9 @@ class _CreateExerciseScreenState extends State<CreateExerciseScreen> {
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: GymColors.tarjeta2, width: 2),
               ),
-              child: _photo != null
+              child: (_photo ?? _savedImage) != null
                   ? Image.file(
-                      File(_photo!),
+                      File((_photo ?? _savedImage)!),
                       fit: BoxFit.cover,
                       width: double.infinity,
                     )
@@ -200,14 +294,22 @@ class _CreateExerciseScreenState extends State<CreateExerciseScreen> {
               OptionChip(
                 g,
                 _groups.contains(g),
-                () => setState(
-                  () =>
-                      _groups.contains(g) ? _groups.remove(g) : _groups.add(g),
-                ),
+                () => setState(() {
+                  _groupsError = null;
+                  _groups.contains(g) ? _groups.remove(g) : _groups.add(g);
+                }),
                 outlined: true,
               ),
           ],
         ),
+        if (_groupsError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _groupsError!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
         const SizedBox(height: 32),
         SizedBox(
           height: 64,
@@ -224,6 +326,23 @@ class _CreateExerciseScreenState extends State<CreateExerciseScreen> {
             ),
           ),
         ),
+        if (_editing)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: SizedBox(
+              height: 56,
+              child: OutlinedButton(
+                onPressed: _delete,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                child: const Text('Borrar ejercicio'),
+              ),
+            ),
+          ),
       ],
     ),
   );
