@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'features/workout/home_screen.dart';
+import 'features/workout/routes.dart';
 import 'theme.dart';
 
 class _Tab {
@@ -17,9 +19,10 @@ const _tabs = [
   _Tab('/ajustes', 'Ajustes', Icons.settings_outlined),
 ];
 
-final router = GoRouter(
+GoRouter buildRouter() => GoRouter(
   initialLocation: '/inicio',
   routes: [
+    ...workoutRoutes,
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => Scaffold(
         body: shell,
@@ -38,13 +41,17 @@ final router = GoRouter(
           StatefulShellBranch(routes: [
             GoRoute(
               path: t.path,
-              builder: (_, _) => Center(child: Text(t.label)),
+              builder: (_, _) => t.path == '/inicio'
+                  ? const HomeScreen()
+                  : Center(child: Text(t.label)),
             ),
           ]),
       ],
     ),
   ],
 );
+
+final router = buildRouter();
 
 class GymLogApp extends StatelessWidget {
   const GymLogApp({super.key});

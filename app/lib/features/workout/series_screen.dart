@@ -1,0 +1,500 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../data/database.dart';
+import '../../theme.dart';
+import '../../units.dart';
+import 'sets.dart';
+import 'widgets.dart';
+import 'workout_scope.dart';
+import 'workout_store.dart';
+
+/// Fila editable; [id] es la serie ya guardada en SQLite.
+class _Row {
+  _Row(this.id, String reps, String weight, this.kept)
+    : reps = TextEditingController(text: reps),
+      weight = TextEditingController(text: weight),
+      keptText = weight;
+  final int id;
+  final TextEditingController reps;
+  final TextEditingController weight;
+
+  /// Peso original sin tocar: se conserva tal cual para no derivar al
+  /// convertir entre unidades.
+  EnteredWeight? kept;
+  String keptText;
+  bool error = false;
+}
+
+class SeriesScreen extends StatefulWidget {
+  const SeriesScreen({
+    super.key,
+    required this.workoutId,
+    required this.workoutExerciseId,
+  });
+  final int workoutId;
+  final int workoutExerciseId;
+
+  @override
+  State<SeriesScreen> createState() => _SeriesScreenState();
+}
+
+class _SeriesScreenState extends State<SeriesScreen> {
+  SessionItem? _item;
+  WeightUnit _unit = WeightUnit.kg;
+  bool _loaded = false;
+  bool _same = false; // modo "Igual para todas"
+  final _rows = <_Row>[];
+  final _n = TextEditingController();
+  final _reps = TextEditingController();
+  final _weight = TextEditingController();
+  String _defaultWeight = '0';
+
+  WorkoutStore get _store => WorkoutScope.of(context).store;
+  bool get _hasWeight => _item!.exercise.kind != ExerciseKind.bodyweight;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loaded) {
+      _loaded = true;
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final r in _rows) {
+      r.reps.dispose();
+      r.weight.dispose();
+    }
+    _n.dispose();
+    _reps.dispose();
+    _weight.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final w = (await _store.workout(widget.workoutId))!;
+    _unit = (await _store.gyms.byId(w.gymId))!.unit;
+    final item = (await _store.items(widget.workoutId))
+        .firstWhere((i) => i.entry.id == widget.workoutExerciseId);
+    // Último peso usado en otro entrenamiento, convertido a esta unidad.
+    final last = await _store.lastWeighted(item.exercise.id, w.id);
+    final lastW = last == null ? null : shownWeight(last, _unit);
+    _defaultWeight = lastW == null ? '0' : numText(lastW);
+    if (!mounted) return;
+    setState(() {
+      _item = item;
+      for (final s in item.sets) {
+        final sw = shownWeight(s, _unit);
+        _rows.add(
+          _Row(
+            s.id,
+            '${s.reps}',
+            sw == null ? '' : numText(sw),
+            s.enteredWeight == null
+                ? null
+                : EnteredWeight(s.enteredWeight!, s.enteredUnit!),
+          ),
+        );
+      }
+      _same = item.sets.isEmpty;
+      final first = item.sets.isEmpty ? null : item.sets.first;
+      _n.text = '${item.sets.isEmpty ? 3 : item.sets.length}';
+      _reps.text = '${first?.reps ?? 10}';
+      _weight.text = first == null
+          ? _defaultWeight
+          : numText(shownWeight(first, _unit) ?? 0);
+    });
+  }
+
+  EnteredWeight? _weightFor(_Row r) {
+    if (!_hasWeight) return null;
+    if (r.kept != null && r.weight.text == r.keptText) return r.kept;
+    final v = parseWeight(r.weight.text, _unit);
+    return v == null ? null : EnteredWeight(v, _unit);
+  }
+
+  /// Guarda la fila al instante si es válida; si no, la marca en rojo.
+  Future<void> _saveRow(_Row r) async {
+    final reps = parseReps(r.reps.text);
+    final w = _weightFor(r);
+    final ok = reps != null && (!_hasWeight || w != null);
+    if (ok) {
+      r.kept = w;
+      r.keptText = r.weight.text;
+      await _store.updateSet(r.id, reps, w);
+    }
+    if (r.error == ok && mounted) setState(() => r.error = !ok);
+  }
+
+  Future<void> _addRow() async {
+    final prev = _rows.isEmpty ? null : _rows.last;
+    final reps = prev == null ? null : parseReps(prev.reps.text);
+    final wText = prev == null ? _defaultWeight : prev.weight.text;
+    final w = !_hasWeight
+        ? null
+        : EnteredWeight(parseWeight(wText, _unit) ?? 0, _unit);
+    final s = await _store.addSet(widget.workoutExerciseId, reps ?? 10, w);
+    if (!mounted) return;
+    setState(
+      () => _rows.add(
+        _Row(s.id, '${s.reps}', w == null ? '' : numText(w.value), w),
+      ),
+    );
+  }
+
+  Future<void> _removeRow(_Row r) async {
+    await _store.deleteSet(widget.workoutExerciseId, r.id);
+    if (!mounted) return;
+    setState(() => _rows.remove(r));
+  }
+
+  void _step(TextEditingController c, num delta, {num min = 0, num? max}) {
+    final cur = num.tryParse(c.text.replaceAll(',', '.')) ?? 0;
+    final v = (cur + delta).clamp(min, max ?? double.infinity);
+    setState(() => c.text = numText(v.toDouble()));
+  }
+
+  int? get _nVal {
+    final v = int.tryParse(_n.text.trim());
+    return v != null && v >= 1 && v <= maxReps ? v : null;
+  }
+
+  Future<void> _save() async {
+    if (_same) {
+      final n = _nVal, reps = parseReps(_reps.text);
+      final w = parseWeight(_weight.text, _unit);
+      if (n == null || reps == null || (_hasWeight && w == null)) {
+        setState(() {});
+        return;
+      }
+      await _store.replaceSets(
+        widget.workoutExerciseId,
+        n,
+        reps,
+        _hasWeight ? EnteredWeight(w!, _unit) : null,
+      );
+    } else if (_rows.any((r) => r.error)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Revisa las series marcadas en rojo')),
+      );
+      return;
+    }
+    if (mounted) context.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = _item;
+    if (item == null) return const Scaffold();
+    final ex = item.exercise;
+    return Scaffold(
+      appBar: AppBar(backgroundColor: GymColors.fondo),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(ex.name, style: titleStyle.copyWith(fontSize: 26)),
+              Text(
+                [
+                  if (ex.primaryMuscles.isNotEmpty) ex.primaryMuscles,
+                  if (ex.equipment != null) ex.equipment!,
+                ].join(' · '),
+                style: mutedStyle,
+              ),
+              const SizedBox(height: 16),
+              _modeToggle(),
+              const SizedBox(height: 20),
+              Expanded(child: _same ? _sameMode() : _perSetMode()),
+              PrimaryButton('Guardar ejercicio', onPressed: _save),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _modeToggle() => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: GymColors.tarjeta,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Row(
+      children: [
+        for (final (label, same) in [
+          ('Serie por serie', false),
+          ('Igual para todas', true),
+        ])
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: _same == same,
+              excludeSemantics: true,
+              label: label,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => setState(() => _same = same),
+                child: Container(
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _same == same
+                        ? GymColors.acento
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: _same == same
+                          ? GymColors.sobreAcento
+                          : GymColors.texto,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _perSetMode() => ListView(
+    children: [
+      Row(
+        children: [
+          const SizedBox(width: 52, child: Text('Serie', style: mutedStyle)),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('Reps', style: mutedStyle)),
+          if (_hasWeight) ...[
+            const SizedBox(width: 8),
+            Expanded(child: Text('Peso (${_unit.name})', style: mutedStyle)),
+          ],
+          const SizedBox(width: 48),
+        ],
+      ),
+      const SizedBox(height: 8),
+      for (var i = 0; i < _rows.length; i++) _rowTile(i, _rows[i]),
+      const SizedBox(height: 12),
+      OutlineAccentButton('+ Agregar serie', onPressed: _addRow),
+      const SizedBox(height: 16),
+      const Text(
+        'Tip: usa "Igual para todas" para llenar todas las series con '
+        'las mismas reps y peso en un paso.',
+        style: mutedStyle,
+      ),
+    ],
+  );
+
+  Widget _rowTile(int i, _Row r) => Padding(
+    key: ObjectKey(r),
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Row(
+      children: [
+        Container(
+          width: 52,
+          height: 56,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: GymColors.tarjeta,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(
+            '${i + 1}',
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: GymColors.acento,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _field(
+            r.reps,
+            'Repeticiones de la serie ${i + 1}',
+            r.error,
+            false,
+            () => _saveRow(r),
+          ),
+        ),
+        if (_hasWeight) ...[
+          const SizedBox(width: 8),
+          Expanded(
+            child: _field(
+              r.weight,
+              'Peso de la serie ${i + 1}',
+              r.error,
+              true,
+              () => _saveRow(r),
+            ),
+          ),
+        ],
+        IconButton(
+          tooltip: 'Quitar serie ${i + 1}',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          icon: const Icon(Icons.close, color: GymColors.textoTenue),
+          onPressed: () => _removeRow(r),
+        ),
+      ],
+    ),
+  );
+
+  Widget _field(
+    TextEditingController c,
+    String label,
+    bool error,
+    bool decimal,
+    VoidCallback onChanged,
+  ) => TextField(
+    controller: c,
+    textAlign: TextAlign.center,
+    keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+    inputFormatters: [
+      FilteringTextInputFormatter.allow(
+        decimal ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
+      ),
+    ],
+    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+    onChanged: (_) => onChanged(),
+    decoration: InputDecoration(
+      semanticCounterText: label,
+      hintText: label,
+      hintStyle: const TextStyle(fontSize: 0),
+      filled: true,
+      fillColor: GymColors.tarjeta2,
+      errorText: error ? '' : null,
+      errorStyle: const TextStyle(height: 0, fontSize: 0),
+      contentPadding: const EdgeInsets.symmetric(vertical: 16),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+    ),
+  );
+
+  Widget _sameMode() {
+    final n = _nVal, reps = parseReps(_reps.text);
+    final w = parseWeight(_weight.text, _unit);
+    final valid = n != null && reps != null && (!_hasWeight || w != null);
+    final summary = !valid
+        ? 'Revisa los valores: series y repeticiones entre 1 y $maxReps, '
+              'peso entre 0 y ${maxWeightKg.toInt()} kg.'
+        : 'Se registrarán $n ${n == 1 ? 'serie' : 'series'} de $reps '
+              '${reps == 1 ? 'repetición' : 'repeticiones'}'
+              '${_hasWeight ? ' con ${numText(w!)} ${_unit.name}' : ''}. '
+              'Después puedes editar cada serie.';
+    return ListView(
+      children: [
+        _stepper('Series', _n, 1, 1, maxReps, n == null),
+        const SizedBox(height: 12),
+        _stepper('Repeticiones', _reps, 1, 1, maxReps, reps == null),
+        if (_hasWeight) ...[
+          const SizedBox(height: 12),
+          _stepper(
+            'Peso (${_unit.name})',
+            _weight,
+            2.5,
+            0,
+            fromKg(maxWeightKg, _unit),
+            w == null,
+          ),
+        ],
+        const SizedBox(height: 16),
+        Text(summary, style: mutedStyle),
+      ],
+    );
+  }
+
+  Widget _stepper(
+    String label,
+    TextEditingController c,
+    num step,
+    num min,
+    num max,
+    bool error,
+  ) => GymCard(
+    padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: GymColors.texto,
+            ),
+          ),
+        ),
+        _roundButton(
+          Icons.remove,
+          'Menos $label',
+          GymColors.tarjeta2,
+          GymColors.texto,
+          () => _step(c, -step, min: min, max: max),
+        ),
+        SizedBox(
+          width: 84,
+          child: TextField(
+            controller: c,
+            textAlign: TextAlign.center,
+            keyboardType: TextInputType.numberWithOptions(
+              decimal: step is double,
+            ),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(
+                step is double ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
+              ),
+            ],
+            onChanged: (_) => setState(() {}),
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              color: error ? Colors.redAccent : GymColors.texto,
+            ),
+            decoration: InputDecoration(
+              hintText: label,
+              hintStyle: const TextStyle(fontSize: 0),
+              border: InputBorder.none,
+            ),
+          ),
+        ),
+        _roundButton(
+          Icons.add,
+          'Más $label',
+          GymColors.acento,
+          GymColors.sobreAcento,
+          () => _step(c, step, min: min, max: max),
+        ),
+      ],
+    ),
+  );
+
+  Widget _roundButton(
+    IconData icon,
+    String label,
+    Color bg,
+    Color fg,
+    VoidCallback onTap,
+  ) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    child: Material(
+      color: bg,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 48, height: 48, child: Icon(icon, color: fg)),
+      ),
+    ),
+  );
+}
