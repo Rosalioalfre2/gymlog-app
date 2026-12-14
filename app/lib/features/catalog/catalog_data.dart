@@ -81,7 +81,68 @@ String fold(String s) {
   return b.toString().trim();
 }
 
-/// [kind] y [group] null = sin filtro; se combinan con la búsqueda por nombre.
+const _equipmentLabels = {
+  'barbell': 'barra',
+  'dumbbell': 'mancuerna',
+  'cable': 'cable polea',
+  'machine': 'máquina',
+  'body only': 'peso corporal',
+  'kettlebells': 'pesa rusa kettlebell',
+  'bands': 'banda elástica',
+  'e-z curl bar': 'barra z',
+  'medicine ball': 'balón medicinal',
+  'exercise ball': 'pelota',
+  'foam roll': 'rodillo',
+  'other': 'otro',
+};
+
+/// Etiqueta en español del equipo (o del tipo si el ejercicio no tiene equipo).
+String equipmentLabel(Exercise e) =>
+    _equipmentLabels[e.equipment] ?? kindLabels[e.kind]!;
+
+/// Palabras españolas frecuentes -> término en inglés de los nombres.
+const _nameAliases = {
+  'sentadilla': 'squat',
+  'remo': 'row',
+  'dominada': 'pull',
+  'flexion': 'push-up',
+  'zancada': 'lunge',
+  'estocada': 'lunge',
+  'elevacion': 'raise',
+  'apertura': 'fly',
+  'jalon': 'pulldown',
+  'plancha': 'plank',
+  'abdominal': 'crunch',
+  'muerto': 'deadlift',
+  'puente': 'bridge',
+  'encogimiento': 'shrug',
+};
+
+bool _matches(Exercise e, String q) {
+  final name = fold(e.name);
+  final hay = fold(
+    [
+      e.name,
+      for (final m in [
+        ...splitMuscles(e.primaryMuscles),
+        ...splitMuscles(e.secondaryMuscles),
+      ])
+        muscleLabel(m),
+      ...e.groups,
+      equipmentLabel(e),
+    ].join(' '),
+  );
+  return q
+      .split(RegExp(r'\s+'))
+      .every(
+        (w) =>
+            hay.contains(w) ||
+            (_nameAliases[w] != null && name.contains(_nameAliases[w]!)),
+      );
+}
+
+/// [kind] y [group] null = sin filtro; se combinan con la búsqueda, que
+/// mira nombre, músculos, grupo y equipo (sin acentos ni mayúsculas).
 List<Exercise> filterExercises(
   List<Exercise> all, {
   String query = '',
@@ -93,7 +154,7 @@ List<Exercise> filterExercises(
     for (final e in all)
       if ((kind == null || e.kind == kind) &&
           (group == null || e.groups.contains(group)) &&
-          (q.isEmpty || fold(e.name).contains(q)))
+          (q.isEmpty || _matches(e, q)))
         e,
   ];
 }
@@ -201,3 +262,35 @@ Future<({String cuando, String resumen})?> lastRecord(
       : 'hace $days días';
   return (cuando: when, resumen: body);
 }
+
+/// ¿Tiene series registradas? Un ejercicio así no se puede borrar.
+Future<bool> exerciseHasSets(AppDatabase db, int exerciseId) async {
+  final we = db.workoutExercises;
+  final n = db.setEntries.id.count();
+  final c =
+      await (db.selectOnly(db.setEntries).join([
+              innerJoin(we, we.id.equalsExp(db.setEntries.workoutExerciseId)),
+            ])
+            ..addColumns([n])
+            ..where(we.exerciseId.equals(exerciseId)))
+          .map((r) => r.read(n))
+          .getSingle();
+  return (c ?? 0) > 0;
+}
+
+/// Borra un ejercicio propio sin series (y sus filas vacías en sesiones).
+/// Devuelve false si tiene series y no se borró.
+Future<bool> deleteCustomExercise(AppDatabase db, int exerciseId) =>
+    db.transaction(() async {
+      if (await exerciseHasSets(db, exerciseId)) return false;
+      await (db.delete(
+        db.workoutExercises,
+      )..where((x) => x.exerciseId.equals(exerciseId))).go();
+      await (db.delete(db.exercises)..where(
+            (x) =>
+                x.id.equals(exerciseId) &
+                x.source.equalsValue(ExerciseSource.custom),
+          ))
+          .go();
+      return true;
+    });

@@ -113,6 +113,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+              'Se usa para Progreso y Reporte. Cada gimnasio guarda además su propia unidad para registrar.',
+              style: TextStyle(color: GymColors.textoTenue, fontSize: 13),
+            ),
+          ),
           const SizedBox(height: 16),
           _Card(
             onTap: () => _go('/gimnasios'),
@@ -134,7 +141,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          const _Label('Respaldo en Google Drive'),
           const BackupSection(),
         ],
       ),

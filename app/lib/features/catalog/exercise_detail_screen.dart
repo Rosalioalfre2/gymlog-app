@@ -4,6 +4,7 @@ import '../../data/database.dart';
 import '../../theme.dart';
 import 'catalog_data.dart';
 import 'catalog_screen.dart';
+import 'create_exercise_screen.dart';
 
 class ExerciseDetailScreen extends StatelessWidget {
   const ExerciseDetailScreen({
@@ -34,14 +35,45 @@ class ExerciseDetailScreen extends StatelessWidget {
                 child: ExerciseThumb(exercise, size: 300),
               ),
               SafeArea(
-                child: IconButton(
-                  tooltip: 'Volver',
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: () => Navigator.of(context).pop(),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Volver',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      icon: const Icon(
+                        Icons.arrow_back,
+                        color: GymColors.texto,
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    const Spacer(),
+                    if (exercise.source == ExerciseSource.custom)
+                      IconButton(
+                        tooltip: 'Editar ejercicio',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        icon: const Icon(Icons.edit, color: GymColors.texto),
+                        onPressed: () async {
+                          final changed = await Navigator.of(context)
+                              .push<bool>(
+                                MaterialPageRoute(
+                                  builder: (_) => CreateExerciseScreen(
+                                    db: db,
+                                    exercise: exercise,
+                                  ),
+                                ),
+                              );
+                          if (changed == true && context.mounted) {
+                            Navigator.of(context).pop();
+                          }
+                        },
+                      ),
+                  ],
                 ),
               ),
             ],
