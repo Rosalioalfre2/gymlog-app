@@ -21,6 +21,7 @@ ThemeData buildTheme() {
     surfaceContainer: GymColors.tarjeta,
     surfaceContainerHigh: GymColors.tarjeta2,
     onSurfaceVariant: GymColors.textoTenue,
+    error: Color(0xFFFF9C9C), // ≥4.5:1 sobre la tarjeta
   );
   return ThemeData(
     useMaterial3: true,

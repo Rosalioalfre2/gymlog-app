@@ -100,7 +100,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 10,
-                runSpacing: 8,
+                runSpacing: 12,
                 children: [
                   _chip('Cámara', () => _pick(ImageSource.camera)),
                   _chip('Galería', () => _pick(ImageSource.gallery)),

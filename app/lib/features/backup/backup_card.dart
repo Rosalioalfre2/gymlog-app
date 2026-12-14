@@ -267,16 +267,19 @@ class _BackupCardState extends State<BackupCard> {
               if (busy)
                 Padding(
                   padding: const EdgeInsets.only(top: 16),
-                  child: Row(
-                    children: [
-                      const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(_busy!),
-                    ],
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      children: [
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(_busy!),
+                      ],
+                    ),
                   ),
                 ),
               if (_message != null)
