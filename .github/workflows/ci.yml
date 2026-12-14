@@ -1,0 +1,48 @@
+# CI: analiza y prueba la app en cada push y PR a main.
+# Permisos mínimos: solo lectura. No usa secrets, así que es seguro en PR de forks.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Cancela ejecuciones anteriores de la misma rama/PR.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app # la app Flutter (com.roa.gymlog) vive en app/
+    steps:
+      - uses: actions/checkout@v4
+
+      # Suposición: la app usa Flutter 3.x estable. Subir la versión mayor aquí si cambia.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.x
+          cache: true
+
+      - run: flutter pub get
+
+      # Solo si el proyecto usa generación de código (drift).
+      - name: Generar código (build_runner)
+        run: |
+          if grep -q 'build_runner' pubspec.yaml; then
+            dart run build_runner build --delete-conflicting-outputs
+          else
+            echo "Sin build_runner: se omite."
+          fi
+
+      - run: flutter analyze
+      - run: flutter test
