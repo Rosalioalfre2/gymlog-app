@@ -14,6 +14,18 @@ GymLog es una aplicación móvil hecha con Flutter y SQLite (`com.roa.gymlog`) p
 - Compartir progreso como imagen PNG (formato cuadrado 1:1 o historia 9:16) generada localmente en el dispositivo.
 - Respaldo y restauración opcionales en tu propio Google Drive (carpeta `GymLog`, permiso `drive.file`).
 
+## Capturas
+
+Capturas reales de la app (Android) con datos ficticios.
+
+| Inicio | Nuevo entrenamiento | Buscar ejercicio | Registrar series |
+|---|---|---|---|
+| ![Inicio](docs/img/inicio.png) | ![Nuevo entrenamiento](docs/img/nuevo-entrenamiento.png) | ![Buscar ejercicio](docs/img/buscar-ejercicio.png) | ![Registrar series](docs/img/registrar-series.png) |
+
+| Reporte | Progreso | Compartir | Ajustes |
+|---|---|---|---|
+| ![Reporte](docs/img/reporte.png) | ![Progreso](docs/img/progreso.png) | ![Compartir](docs/img/compartir.png) | ![Ajustes](docs/img/ajustes.png) |
+
 ## Descargar e instalar (Android)
 
 1. Ve a la pestaña [Releases](https://github.com/Rosalioalfre2/gymlog-app/releases) del repositorio y abre la versión más reciente.

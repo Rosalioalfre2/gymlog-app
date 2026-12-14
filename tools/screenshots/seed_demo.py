@@ -47,8 +47,8 @@ weeks = 12
 n = 0
 for d in range(weeks * 7, -1, -1):
     day = today - timedelta(days=d)
-    # 4 días por semana con algo de azar; hoy NO entrena para probar la racha
-    if d == 0 or day.weekday() in (2, 5, 6) or rnd.random() < 0.12:
+    # 4 días por semana con algo de azar; hoy no entrena y los 3 días previos sí (racha visible)
+    if d == 0 or (d > 3 and (day.weekday() in (2, 5, 6) or rnd.random() < 0.12)):
         continue
     slot, hour = SLOTS[1] if rnd.random() < 0.55 else SLOTS[2] if rnd.random() < 0.7 else SLOTS[3]
     when = day.replace(hour=hour, minute=rnd.randint(0, 50))
