@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'features/gyms/gyms_screen.dart';
+import 'features/report/progress_screen.dart';
+import 'features/report/report_screen.dart';
+import 'features/settings/edit_profile_screen.dart';
+import 'features/settings/settings_screen.dart';
 import 'theme.dart';
 
 class _Tab {
@@ -17,9 +22,18 @@ const _tabs = [
   _Tab('/ajustes', 'Ajustes', Icons.settings_outlined),
 ];
 
+// Pantallas ya implementadas por pestaña; el resto muestra un marcador.
+final _tabScreens = <String, Widget Function()>{
+  '/progreso': () => const ProgressScreen(),
+  '/ajustes': () => const SettingsScreen(),
+};
+
 final router = GoRouter(
   initialLocation: '/inicio',
   routes: [
+    GoRoute(path: '/reporte', builder: (_, _) => const ReportScreen()),
+    GoRoute(path: '/gimnasios', builder: (_, _) => const GymsScreen()),
+    GoRoute(path: '/perfil', builder: (_, _) => const EditProfileScreen()),
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => Scaffold(
         body: shell,
@@ -38,7 +52,8 @@ final router = GoRouter(
           StatefulShellBranch(routes: [
             GoRoute(
               path: t.path,
-              builder: (_, _) => Center(child: Text(t.label)),
+              builder: (_, _) =>
+                  _tabScreens[t.path]?.call() ?? Center(child: Text(t.label)),
             ),
           ]),
       ],
