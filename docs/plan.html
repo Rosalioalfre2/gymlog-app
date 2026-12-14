@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GymLog — plan de construcción</title>
+<style>
+  :root { --bg:#0B0D10; --card:#151A20; --card2:#1E252D; --txt:#F2F5F7; --mut:#8A96A3; --acc:#C6F432; --warn:#F4B942; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.6 system-ui, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1 { font-size: 34px; margin: 0 0 8px; }
+  h2 { font-size: 24px; margin: 56px 0 16px; padding-top: 8px; border-top: 1px solid var(--card2); }
+  h3 { font-size: 17px; margin: 0 0 6px; }
+  p { margin: 0 0 12px; }
+  .mut { color: var(--mut); }
+  .acc { color: var(--acc); }
+  code { background: var(--card2); padding: 1px 6px; border-radius: 6px; font-size: 14px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border-radius: 16px; padding: 18px; }
+  .card.hl { border: 1.5px solid var(--acc); }
+  .tag { display:inline-block; font-size:12px; font-weight:700; padding:2px 10px; border-radius:99px; background:var(--card2); color:var(--mut); margin-right:6px; }
+  .tag.a { background: var(--acc); color: #0B0D10; }
+  .tag.w { background: var(--warn); color: #0B0D10; }
+  ul { margin: 6px 0 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  table { width:100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align:left; padding: 10px 12px; border-bottom: 1px solid var(--card2); vertical-align: top; }
+  th { color: var(--mut); font-weight: 600; }
+  pre { background: var(--card); border-radius: 12px; padding: 16px; overflow-x:auto; font-size: 13px; line-height: 1.5; }
+  .phase { display:grid; grid-template-columns: 56px 1fr; gap: 16px; margin-bottom: 16px; }
+  .num { width:56px; height:56px; border-radius:50%; background:var(--acc); color:#0B0D10; font-weight:800; font-size:22px; display:flex; align-items:center; justify-content:center; }
+  nav a { color: var(--acc); text-decoration: none; margin-right: 14px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>GymLog — plan de construcción</h1>
+<p class="mut">App Flutter + SQLite para registrar entrenamientos. Sin login. Respaldo opcional en Google Drive. Diseños: <code>design/gymlog.figcraft</code> (12 pantallas). Requisitos: <code>docs/requisitos.md</code>.</p>
+<nav><a href="#estado">Punto de partida</a><a href="#fases">Fases</a><a href="#github">GitHub</a><a href="#agentes">Subagentes</a><a href="#pruebas">Pruebas</a><a href="#riesgos">Riesgos</a><a href="#decisiones">Decisiones</a></nav>
+
+<h2 id="estado">Punto de partida</h2>
+<div class="grid">
+  <div class="card"><h3>Ya listo</h3>
+    <ul><li>Diseños de 12 pantallas en FigCraft</li><li>Modelo de datos y requisitos</li><li>Flutter, Dart, Android SDK y <code>adb</code> instalados en esta máquina</li><li>Carpeta <code>GymLog</code> aún sin <code>git</code></li></ul></div>
+  <div class="card hl"><h3>Límite importante: iOS</h3>
+    <p>Esta máquina es Linux. Flutter <b>no puede compilar para iOS sin macOS + Xcode</b>. Se desarrolla y prueba en Android; iOS se compila en GitHub Actions con un runner macOS. El código es el mismo.</p></div>
+  <div class="card"><h3>Sin verificar aún</h3>
+    <ul><li>Licencia y calidad de free-exercise-db</li><li>Que el scope <code>drive.file</code> baste para listar backups propios</li></ul></div>
+</div>
+
+<h2 id="fases">Fases</h2>
+
+<div class="phase"><div class="num">0</div><div class="card">
+  <h3>Cimientos <span class="tag">1 sesión</span></h3>
+  <ul>
+    <li><code>flutter create</code> en <code>GymLog/app</code>, Android + iOS, id <code>com.gymlog.app</code></li>
+    <li>Tema oscuro con los colores del diseño: fondo <code>#0B0D10</code>, tarjeta <code>#151A20</code>, acento <code>#C6F432</code></li>
+    <li>Navegación inferior de 4 pestañas con <code>go_router</code></li>
+    <li>Paquetes mínimos: <code>drift</code>, <code>sqlite3_flutter_libs</code>, <code>path_provider</code>, <code>go_router</code></li>
+  </ul>
+  <p class="mut"><b>Listo cuando:</b> la app abre en el emulador con las 4 pestañas vacías y <code>flutter analyze</code> sin errores.</p>
+</div></div>
+
+<div class="phase"><div class="num">1</div><div class="card">
+  <h3>Datos y conversión de unidades <span class="tag">1 sesión</span></h3>
+  <ul>
+    <li>Tablas <code>gym</code>, <code>exercise</code>, <code>workout</code>, <code>workout_exercise</code>, <code>set_entry</code>, <code>profile</code> con <code>drift</code> y migraciones versionadas</li>
+    <li>Módulo de unidades: guarda <code>weight_kg</code> y el valor ingresado; 1 lb = 0.45359237 kg</li>
+    <li>Repositorios (una clase por tabla principal), sin capa extra</li>
+  </ul>
+  <p class="mut"><b>Listo cuando:</b> pruebas unitarias pasan: ida y vuelta kg↔lb sin deriva, series con pesos distintos, peso nulo para ejercicios sin peso.</p>
+</div></div>
+
+<div class="phase"><div class="num">2</div><div class="card">
+  <h3>Catálogo <span class="tag">1–2 sesiones</span></h3>
+  <ul>
+    <li><b>Primero:</b> confirmar licencia de free-exercise-db leyendo el repositorio. Si no sirve, usar otra fuente o catálogo propio mínimo.</li>
+    <li>Script único que convierte el JSON a un asset compacto y mapea músculos a Brazo / Pierna / Pecho / Espalda / Hombro / Core</li>
+    <li>Carga inicial a SQLite en el primer arranque</li>
+    <li>Imágenes bajo demanda con caché; sin red se ve un marcador</li>
+    <li>Pantallas 4, 5 y 7 (catálogo, detalle, crear ejercicio propio con foto por <code>image_picker</code>)</li>
+  </ul>
+  <p class="mut"><b>Listo cuando:</b> buscar "prensa" devuelve resultados, los filtros combinan tipo + músculo, y un ejercicio propio con foto sobrevive a reiniciar la app.</p>
+</div></div>
+
+<div class="phase"><div class="num">3</div><div class="card hl">
+  <h3>Registrar entrenamiento (el núcleo) <span class="tag a">prioridad</span> <span class="tag">2 sesiones</span></h3>
+  <ul>
+    <li>Pantallas 1, 2, 3, 6, 6b: inicio, día + horario, sesión activa, series, "Igual para todas"</li>
+    <li>"Igual para todas" genera N filas editables; editar una fila después no rompe las demás</li>
+    <li>Ejercicios sin peso (sentadilla): la columna de peso se oculta</li>
+    <li>Gimnasio por entrenamiento con su unidad; el historial convierte al mostrar</li>
+    <li>Guardado en cada cambio, no solo al pulsar "Terminar": cerrar la app a mitad no pierde datos</li>
+  </ul>
+  <p class="mut"><b>Listo cuando:</b> se registra un entrenamiento completo en menos de 2 minutos, y se ve igual tras cerrar y abrir la app.</p>
+</div></div>
+
+<div class="phase"><div class="num">4</div><div class="card">
+  <h3>Reporte, progreso y perfil <span class="tag">1–2 sesiones</span></h3>
+  <ul>
+    <li>Calendario de calor: consulta agrupada por día; niveles 0, 1–9, 10–19, 20+ series</li>
+    <li>Racha y estadísticas del mes; músculos más trabajados</li>
+    <li>Gráfica de progreso por ejercicio con <code>fl_chart</code></li>
+    <li>Gimnasios (pantalla 9) y perfil con nombre y foto (pantallas 10 y 12)</li>
+  </ul>
+  <p class="mut"><b>Listo cuando:</b> con 90 días de datos sintéticos el reporte abre en menos de 300 ms y los números cuadran con una consulta SQL manual.</p>
+</div></div>
+
+<div class="phase"><div class="num">5</div><div class="card">
+  <h3>Respaldo en Google Drive <span class="tag w">requiere tus credenciales</span> <span class="tag">1–2 sesiones</span></h3>
+  <ul>
+    <li>Empaquetar SQLite + fotos en un <code>.zip</code> con copia consistente de la base (no copiar el archivo en uso)</li>
+    <li><code>google_sign_in</code> + <code>googleapis</code>, scope <code>drive.file</code>, carpeta "GymLog"</li>
+    <li>Restaurar: lista backups, confirma, valida el zip y recién entonces reemplaza la base local; si algo falla, la base anterior queda intacta</li>
+  </ul>
+  <p><b>Lo que necesito de ti:</b> crear el proyecto en Google Cloud y el OAuth client de Android (con el SHA-1 de debug) y el de iOS. No puedo hacerlo por ti.</p>
+  <p class="mut"><b>Listo cuando:</b> respaldar en un emulador, borrar datos, restaurar en otro y ver todo igual.</p>
+</div></div>
+
+<div class="phase"><div class="num">6</div><div class="card">
+  <h3>Pulido y entrega <span class="tag">1 sesión</span></h3>
+  <ul>
+    <li>Estados vacíos, errores legibles, textos en español</li>
+    <li>Iconos reales en la barra (hoy son círculos en el diseño)</li>
+    <li>Accesibilidad: contraste del acento sobre fondo oscuro, tamaño mínimo de toque 48 px, lector de pantalla</li>
+    <li>Primer Release público en GitHub con APK firmado; iOS según cuenta de Apple Developer</li>
+  </ul>
+</div></div>
+
+<h2 id="github">GitHub: compilación y descargas</h2>
+<p>El repositorio será <b>público</b>. GitHub Actions compila en la nube (incluido macOS, que esta máquina no tiene) y publica los paquetes en <b>Releases</b>, donde cualquiera los descarga.</p>
+<div class="grid">
+  <div class="card"><h3>Qué se publica</h3>
+    <ul><li><b>Android:</b> <code>gymlog-vX.Y.Z.apk</code> (y <code>.aab</code> para Play Store), descargable e instalable directo</li>
+    <li><b>iOS:</b> compilado en un runner macOS, ver advertencia</li>
+    <li>Sumas <code>SHA-256</code> junto a cada archivo</li></ul></div>
+  <div class="card"><h3>Flujos de Actions</h3>
+    <ul><li><code>ci.yml</code>: en cada push y PR corre <code>flutter analyze</code> + <code>flutter test</code></li>
+    <li><code>release.yml</code>: al subir una etiqueta <code>v*</code>, compila APK/AAB (Ubuntu) e iOS (macOS) y los adjunta a un Release</li></ul></div>
+  <div class="card hl"><h3>Advertencia sobre iOS</h3>
+    <p>Un <code>.ipa</code> <b>sin firmar</b> no se instala en iPhones normales. Para instalar en iPhone o subir a TestFlight/App Store se necesita una cuenta de Apple Developer (99 USD al año). Sin ella, CI solo comprueba que el código compila para iOS; los iPhones no podrán bajar el paquete desde GitHub.</p></div>
+  <div class="card hl"><h3>Seguridad en un repo público</h3>
+    <ul><li>El <code>keystore</code> de firma de Android <b>nunca</b> se sube: va en Secrets de Actions en base64</li>
+    <li>Tampoco <code>google-services.json</code> ni claves; las credenciales de Google van en Secrets</li>
+    <li>Los Secrets no se exponen en los PR de forks</li>
+    <li>Si se pierde el keystore no se pueden publicar actualizaciones con la misma firma: se respalda fuera de GitHub</li></ul></div>
+</div>
+<p class="mut" style="margin-top:12px">Las minutas de Actions son gratis en repos públicos. Licencia del código: por decidir (MIT es lo habitual). El catálogo de ejercicios mantiene la licencia de su fuente.</p>
+
+<h2 id="agentes">Subagentes</h2>
+<p>Pediste delegar y que otros agentes prueben y evalúen. Propuesta: <b>yo construyo cada fase</b> y lanzo subagentes <b>solo para revisar y probar</b> lo ya construido, en paralelo. Así nadie edita el mismo archivo a la vez.</p>
+<p class="mut">Nota: no tengo un agente llamado "agy". Los que puedo lanzar aquí son <code>general-purpose</code>, <code>cavecrew-reviewer</code> (revisa diffs), <code>cavecrew-investigator</code> (ubica código) y <code>Explore</code>. Si "agy" es una herramienta tuya (por ejemplo Antigravity), dime cómo se invoca y la uso; si no, uso los anteriores.</p>
+<table>
+  <tr><th>Cuándo</th><th>Agente</th><th>Qué hace</th><th>Entrega</th></tr>
+  <tr><td>Fin de fase 1</td><td><code>cavecrew-reviewer</code></td><td>Revisa la conversión de unidades y las migraciones: redondeo, nulos, migración sin pérdida</td><td>Lista de hallazgos con severidad</td></tr>
+  <tr><td>Fin de fase 3</td><td><code>general-purpose</code> (probador)</td><td>Corre la app en el emulador con <code>adb</code>, sigue los 5 flujos de abajo y anota qué falla</td><td>Informe con capturas y pasos para reproducir</td></tr>
+  <tr><td>Fin de fase 3</td><td><code>general-purpose</code> (comparador de diseño)</td><td>Compara cada pantalla del emulador con su frame de FigCraft: colores, espacios, textos</td><td>Tabla pantalla × diferencias</td></tr>
+  <tr><td>Fin de fase 5</td><td><code>cavecrew-reviewer</code></td><td>Revisa seguridad del respaldo: scopes, tokens, qué se sube, restauración que sobrescribe</td><td>Hallazgos; los críticos se corrigen antes de seguir</td></tr>
+  <tr><td>Fase 6</td><td><code>general-purpose</code> (evaluador)</td><td>Se pone en el lugar de alguien que no conoce la app: ¿se entiende sin explicación? Cuenta toques por tarea</td><td>Informe de usabilidad</td></tr>
+</table>
+<p class="mut" style="margin-top:12px">Los subagentes <b>no arreglan</b> nada: informan. Yo corrijo y vuelvo a pasar la prueba que falló.</p>
+
+<h2 id="pruebas">Pruebas</h2>
+<div class="grid">
+  <div class="card"><h3>Automáticas</h3>
+    <ul><li><b>Unitarias:</b> unidades, "Igual para todas", cálculo de racha y niveles del calendario</li>
+    <li><b>Base de datos:</b> migraciones, restauración con archivo corrupto</li>
+    <li><b>Widget:</b> pantalla de series, filtros del catálogo</li>
+    <li><code>flutter analyze</code> y <code>flutter test</code> en cada fase</li></ul></div>
+  <div class="card"><h3>Cinco flujos de punta a punta</h3>
+    <ol style="margin:6px 0 0;padding-left:20px">
+      <li>Primer arranque → elegir gimnasio → registrar un entreno con 3 ejercicios</li>
+      <li>Cambiar de gimnasio kg → lb y comprobar que el historial se convierte</li>
+      <li>Crear ejercicio propio con foto y usarlo en un entreno</li>
+      <li>Ver el calendario y el progreso tras varios días</li>
+      <li>Respaldar, borrar datos, restaurar</li></ol></div>
+</div>
+
+<h2 id="riesgos">Riesgos</h2>
+<table>
+  <tr><th>Riesgo</th><th>Qué hago</th></tr>
+  <tr><td>Licencia del catálogo no permite uso</td><td>Se verifica en la fase 2 antes de empaquetar; plan B: catálogo propio más pequeño</td></tr>
+  <tr><td>Restaurar pisa datos buenos con un respaldo malo</td><td>Validar el zip antes; conservar la base anterior hasta confirmar que la nueva abre</td></tr>
+  <tr><td>Pérdida de datos si se cierra la app a mitad de entreno</td><td>Guardar cada serie al editarla</td></tr>
+  <tr><td>Aprobación de Google para el scope de Drive</td><td><code>drive.file</code> no es restringido, pero se prueba con una cuenta real al inicio de la fase 5</td></tr>
+  <tr><td>iOS sin probar durante el desarrollo</td><td>Evitar código solo-Android; probar en Mac o CI antes de publicar</td></tr>
+  <tr><td>Imágenes del catálogo sin conexión</td><td>Marcador visible y reintento; el registro nunca depende de la imagen</td></tr>
+</table>
+
+<h2 id="decisiones">Decisiones que necesito de ti</h2>
+<div class="grid">
+  <div class="card"><h3>1. Repo público</h3><p>Nombre y cuenta de GitHub donde lo creo, y licencia del código. Al ser público, todo lo subido queda visible.</p></div>
+  <div class="card"><h3>2. Credenciales de Google</h3><p>Para la fase 5. Puedes dejarlo para después; las fases 0–4 no lo necesitan.</p></div>
+  <div class="card"><h3>3. iOS</h3><p>CI en macOS compila gratis. ¿Tienes o piensas sacar cuenta de Apple Developer? Sin ella, iOS no se puede distribuir.</p></div>
+  <div class="card"><h3>4. Nombre de la app</h3><p>"GymLog" es provisional. Cambiarlo después implica cambiar el id del paquete.</p></div>
+</div>
+
+</main>
+</body>
+</html>
