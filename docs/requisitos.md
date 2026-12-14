@@ -49,6 +49,13 @@ Unidades: se guarda `weight_kg` (canónico) y el valor/unidad ingresados, para e
 11. Reporte — estadísticas (entrenos, racha, series), calendario de calor mensual, músculos más trabajados. Se abre desde "Ver reporte" en Inicio y desde la pestaña Progreso.
 12. Editar perfil — nombre y foto (cámara, galería o quitar). Sin foto se muestra la inicial del nombre.
 
+13. Compartir progreso — periodo (semana, mes, 90 días), formato (cuadrada 1:1 o historia 9:16), qué incluir (calendario, racha y entrenos, récords por ejercicio, músculos, nombre y foto, gimnasio) y vista previa. Botones Compartir y Guardar imagen.
+14/15. Tarjeta compartible cuadrada e historia; 14b variante sin calendario ni récords.
+16. Compartir sin datos (estado vacío, botón Compartir deshabilitado).
+Entradas: botón "Compartir" en Reporte (11) y "Compartir progreso" en Progreso (08).
+
+Compartir: la imagen se genera en el teléfono (Flutter `RepaintBoundary` a PNG) y se entrega con la hoja de compartir del sistema (`share_plus`). No hay backend ni subida. Nunca incluye peso corporal ni notas; nombre, foto y gimnasio son opcionales.
+
 Inicio ahora muestra avatar + "Hola, <nombre>" y una tira de la semana con enlace al reporte.
 
 Componente reutilizable: `Barra navegacion` (Inicio, Catálogo, Progreso, Ajustes).
