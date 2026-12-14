@@ -10,7 +10,7 @@ App Flutter (Android e iOS) para registrar entrenamientos de gimnasio. Sin cuent
 - Diseño: `design/gymlog.figcraft` (FigCraft). Requisitos: `docs/requisitos.md`. Plan: `docs/plan.html`.
 - CI y releases: `.github/workflows/ci.yml` y `release.yml`; explicación en `.github/README.md`.
 - Catálogo de ejercicios: `tools/catalog/` genera el JSON empaquetado (887 ejercicios, datos Unlicense; no se usan sus imágenes por licencia dudosa).
-- Capturas: `tools/screenshots/` (`capture.sh` siembra datos ficticios en un emulador Android con APK debug).
+- Capturas: `docs/img/`. `tools/screenshots/capture.sh` siembra datos ficticios (perfil "Carlos") en un emulador con APK debug; las capturas se toman con `adb exec-out screencap -p` y se recortan los primeros 150 px (cinta DEBUG).
 
 ## Reglas
 
@@ -25,19 +25,18 @@ App Flutter (Android e iOS) para registrar entrenamientos de gimnasio. Sin cuent
 
 ## Estado al cerrar la sesión de Claude
 
-Integrado en `main` y con CI en verde: base de la app, catálogo, entrenamiento, reporte y progreso, gimnasios, perfil, compartir progreso, respaldo en Drive (con correcciones de seguridad), icono y nombre, documentación, correcciones de la revisión de datos, y correcciones del probador para reporte, ajustes, catálogo y compartir.
+Todo el trabajo de las ramas de Orca está integrado en `main`: base de la app, catálogo, entrenamiento, reporte y progreso, gimnasios, perfil, compartir progreso, respaldo en Drive (con correcciones de seguridad), icono y nombre, documentación, capturas (`docs/img/`) y las correcciones de la revisión de datos y del probador (español, modos de series, gimnasio activo, validación, catálogo con filtros compactos y botón "+", compartir con formato y tarjeta corregidos).
 
-Verificado en este estado: 148 pruebas, `flutter analyze` limpio, APK debug y release compilan. Probada en emulador Android 36 con datos ficticios.
+Verificado: 157 pruebas en verde (también con `TZ=America/New_York`), `flutter analyze` limpio, APK debug y release compilan. Probada en emulador Android 36 con datos ficticios.
 
 Sin probar nunca: respaldo real contra Google Drive (faltan credenciales), cámara y galería, hoja de compartir y guardado en galería en un dispositivo real, y cualquier compilación de iOS fuera de la verificación `--no-codesign` de CI.
 
 ## Pendiente, en este orden
 
-1. Falta fusionar `Rosalioalfre2/f-entreno` (worktree `~/orca/workspaces/GymLog/f-entreno`). Ya tiene dos commits con las correcciones de entreno (el segundo fusiona `main`) y un par de archivos sin commit (`sets.dart`, `ui_fixes_test.dart`) que un worker de Orca estaba terminando. Revisar `git log main..Rosalioalfre2/f-entreno`, y si el worker ya no está activo, revisar el diff pendiente y confirmarlo o descartarlo conscientemente. Fusionar a `main` conservando ambos lados y repetir las verificaciones de la regla 2. `f-compartir` ya está integrada.
-   - `f-entreno` debe dejar: músculos y equipo en español en Inicio, Registrar series y sesión activa (usando `equipmentLabel`, sin duplicarla); que cambiar entre "Igual para todas" y "Serie por serie" conserve las series y que el modo por defecto sea "Serie por serie" con 3 filas; que el gimnasio activo de Ajustes se aplique en Inicio y en Nuevo entrenamiento; que Inicio se actualice al guardar el perfil; validación visible en rojo con el límite máximo; selección del texto al tocar un campo numérico; confirmación al terminar un entreno.
-2. Capturas para el README. Con un emulador Android en marcha y el APK debug instalado, `tools/screenshots/capture.sh <carpeta>` deja la app con datos ficticios (perfil "Carlos", 12 semanas de entrenos). Falta la parte que navega y toma cada pantalla con `adb exec-out screencap -p` (Inicio, Catálogo, Registrar series, Reporte, Progreso, Compartir, Ajustes). El APK debug muestra la cinta roja DEBUG: recortar la esquina superior derecha o usar un build que no la tenga. Guardar los PNG en `docs/img/` y enlazarlos desde `README.md` con una sección "Capturas".
-3. Release `v0.1.0`. En GitHub ya existen los cuatro secretos de firma (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Con `main` en verde en CI: `git tag v0.1.0 && git push origin v0.1.0`. El flujo `release.yml` compila APK y AAB firmados, verifica iOS sin firma y crea el Release con sumas SHA-256. Después: `gh run watch`, comprobar que el Release tiene `gymlog-v0.1.0.apk` y las sumas, y que el README apunta a esos nombres.
-4. Actualizar `docs/plan.html` y `README.md` con el estado final.
+1. Confirmar si ya existe la etiqueta `v0.1.0` y su Release (`gh release list`). Si no existe: con `main` en verde en CI, `git tag v0.1.0 && git push origin v0.1.0`. En GitHub ya están los cuatro secretos de firma (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). `release.yml` compila APK y AAB firmados, verifica iOS sin firma y crea el Release con sumas SHA-256.
+2. Con el Release publicado: `gh run watch`, comprobar que tiene el APK, el AAB y las sumas, que el APK instala (`apksigner verify`) y que el README nombra bien los archivos.
+3. Actualizar `docs/plan.html` con el estado final (fase 6 cerrada).
+4. Pequeño pendiente conocido: el listener de refresh de `WorkoutStore` no se quita si el store se recrea al restaurar un respaldo (`app/lib/features/workout/workout_store.dart`).
 
 ## Lo que solo puede hacer el dueño
 
