@@ -207,4 +207,68 @@ void main() {
     expect(find.text('Último registro · hace 3 días'), findsOneWidget);
     expect(find.text('3 × 12 · 90 kg'), findsOneWidget);
   });
+
+  test('dos cargas simultáneas no duplican el catálogo', () async {
+    final db = memDb();
+    addTearDown(db.close);
+    await Future.wait([ensureCatalogLoaded(db), ensureCatalogLoaded(db)]);
+    final once = memDb();
+    addTearDown(once.close);
+    await ensureCatalogLoaded(once);
+    expect(
+      (await ExerciseRepository(db).search('')).length,
+      (await ExerciseRepository(once).search('')).length,
+    );
+  });
+
+  test('search trata % y _ como texto literal', () async {
+    final db = memDb();
+    addTearDown(db.close);
+    final repo = ExerciseRepository(db);
+    for (final n in ['Press 100%', 'Press_x', 'Press normal']) {
+      await repo.add(
+        ExercisesCompanion.insert(
+          name: n,
+          kind: ExerciseKind.machine,
+          source: ExerciseSource.custom,
+        ),
+      );
+    }
+    expect((await repo.search('%')).map((e) => e.name), ['Press 100%']);
+    expect((await repo.search('_')).map((e) => e.name), ['Press_x']);
+    expect((await repo.search('')).length, 3);
+    expect((await repo.search('PRESS N')).length, 1);
+  });
+
+  testWidgets('doble toque en guardar inserta una sola vez', (t) async {
+    final db = memDb();
+    addTearDown(db.close);
+    tall(t);
+    await t.pumpWidget(app(CreateExerciseScreen(db: db)));
+    await t.enterText(find.byType(TextField), 'Remo');
+    await t.tap(find.text('Guardar ejercicio'));
+    await t.tap(find.text('Guardar ejercicio'), warnIfMissed: false);
+    await settle(t);
+    final all = (await t.runAsync(() => ExerciseRepository(db).search('')))!;
+    expect(all.length, 1);
+  });
+
+  test('último registro: ayer es ayer aunque pasen <24 h', () async {
+    final db = memDb();
+    addTearDown(db.close);
+    final id = await ExerciseRepository(db).add(
+      ExercisesCompanion.insert(
+        name: 'X',
+        kind: ExerciseKind.machine,
+        source: ExerciseSource.custom,
+      ),
+    );
+    final gym = await GymRepository(db).add('G', WeightUnit.kg);
+    final w = await WorkoutRepository(db)
+        .add(DateTime(2026, 3, 8, 23, 30), TimeSlot.noche, gym);
+    final we = await WorkoutRepository(db).addExercise(w, id, 0);
+    await SetRepository(db).add(we, 0, 10);
+    final r = await lastRecord(db, id, now: DateTime(2026, 3, 9, 0, 30));
+    expect(r!.cuando, 'ayer');
+  });
 }

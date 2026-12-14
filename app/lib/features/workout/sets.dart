@@ -93,22 +93,23 @@ const _meses = [
 
 DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// Días calendario de [from] a [to]; vía UTC para que el cambio de horario
+/// (días de 23/25 h) no reste un día.
+int daysBetween(DateTime from, DateTime to) => DateTime.utc(
+  to.year,
+  to.month,
+  to.day,
+).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
 /// "Hoy · domingo 13 dic" / "lunes 7 dic".
 String longDay(DateTime d, DateTime now) {
   final s = '${_dias[d.weekday - 1]} ${d.day} ${_meses[d.month - 1]}';
   return dayOf(d) == dayOf(now) ? 'Hoy · $s' : s;
 }
 
-/// Días de calendario de [a] a [b], ignorando hora y cambios de horario
-/// (un día local puede durar 23 o 25 h, así que no sirve `Duration.inDays`).
-int calendarDaysBetween(DateTime a, DateTime b) =>
-    DateTime.utc(b.year, b.month, b.day)
-        .difference(DateTime.utc(a.year, a.month, a.day))
-        .inDays;
-
 /// "Hoy", "Ayer" o "Lun 7".
 String relativeDay(DateTime d, DateTime now) {
-  final diff = calendarDaysBetween(d, now);
+  final diff = daysBetween(d, now);
   if (diff == 0) return 'Hoy';
   if (diff == 1) return 'Ayer';
   final n = _dias[d.weekday - 1];

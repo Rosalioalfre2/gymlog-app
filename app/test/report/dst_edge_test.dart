@@ -35,17 +35,17 @@ void main() {
     }
   }
 
-  test('calendarDaysBetween no se desplaza con cambios de horario', () {
+  test('daysBetween no se desplaza con cambios de horario', () {
     for (final (a, b, n) in [
       (DateTime(2026, 3, 7), DateTime(2026, 3, 9), 2), // EE. UU. adelanta
       (DateTime(2026, 3, 28), DateTime(2026, 3, 30), 2), // Europa adelanta
       (DateTime(2026, 10, 31), DateTime(2026, 11, 2), 2), // atrasa
       (DateTime(2026, 1, 1), DateTime(2026, 12, 31), 364),
     ]) {
-      expect(calendarDaysBetween(a, b), n);
+      expect(daysBetween(a, b), n);
     }
     // Con la hora del día distinta también cuenta días de calendario.
-    expect(calendarDaysBetween(DateTime(2026, 3, 8, 23, 59), DateTime(2026, 3, 9, 0, 1)), 1);
+    expect(daysBetween(DateTime(2026, 3, 8, 23, 59), DateTime(2026, 3, 9, 0, 1)), 1);
     expect(relativeDay(DateTime(2026, 3, 8), DateTime(2026, 3, 9, 10)), 'Ayer');
   });
 
