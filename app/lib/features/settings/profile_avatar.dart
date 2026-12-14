@@ -20,11 +20,14 @@ class ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final path = photoPath;
     final hasPhoto = path != null && File(path).existsSync();
-    final initial = name.trim().isEmpty
-        ? '?'
-        : name.trim().characters.first.toUpperCase();
+    final noName = name.trim().isEmpty;
+    final initial = noName ? '' : name.trim().characters.first.toUpperCase();
     return Semantics(
-      label: hasPhoto ? 'Foto de perfil' : 'Inicial del perfil: $initial',
+      label: hasPhoto
+          ? 'Foto de perfil'
+          : noName
+              ? 'Perfil sin nombre'
+              : 'Inicial del perfil: $initial',
       excludeSemantics: true,
       child: Container(
         width: size,
@@ -39,14 +42,16 @@ class ProfileAvatar extends StatelessWidget {
         ),
         child: hasPhoto
             ? null
-            : Text(
-                initial,
-                style: TextStyle(
-                  color: GymColors.sobreAcento,
-                  fontSize: size * 0.42,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+            : noName
+                ? Icon(Icons.person, color: GymColors.sobreAcento, size: size * 0.55)
+                : Text(
+                    initial,
+                    style: TextStyle(
+                      color: GymColors.sobreAcento,
+                      fontSize: size * 0.42,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
       ),
     );
   }
