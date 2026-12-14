@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Subir y bajar respaldos de Google Drive. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="gymlog"
         android:name="${applicationName}"
