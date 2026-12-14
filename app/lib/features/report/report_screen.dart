@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../theme.dart';
 import '../settings/app_scope.dart';
@@ -53,6 +54,13 @@ class _ReportScreenState extends State<ReportScreen> {
           'Reporte',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
+        actions: [
+          TextButton.icon(
+            onPressed: () => context.push('/compartir'),
+            icon: const Icon(Icons.ios_share, size: 20),
+            label: const Text('Compartir'),
+          ),
+        ],
       ),
       body: d == null
           ? const Center(child: CircularProgressIndicator())

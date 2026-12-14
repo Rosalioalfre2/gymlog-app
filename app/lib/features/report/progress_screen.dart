@@ -259,6 +259,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
         'Los pesos se muestran en la unidad que elijas, aunque los hayas registrado en otro gimnasio.',
         style: TextStyle(color: GymColors.textoTenue),
       ),
+      const SizedBox(height: 16),
+      OutlinedButton.icon(
+        onPressed: () => context.push('/compartir'),
+        icon: const Icon(Icons.ios_share),
+        label: const Text('Compartir progreso'),
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+      ),
     ];
   }
 }

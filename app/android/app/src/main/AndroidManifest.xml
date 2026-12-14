@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Subir y bajar respaldos de Google Drive. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Guardar en Pictures: solo Android 9 o menor pide permiso -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <application
         android:label="gymlog"
         android:name="${applicationName}"

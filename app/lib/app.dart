@@ -7,7 +7,10 @@ import 'features/gyms/gyms_screen.dart';
 import 'features/report/progress_screen.dart';
 import 'features/report/report_screen.dart';
 import 'features/settings/edit_profile_screen.dart';
+import 'features/settings/app_scope.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/share/db_share_data_source.dart';
+import 'features/share/share_screen.dart';
 import 'features/workout/home_screen.dart';
 import 'features/workout/routes.dart';
 import 'theme.dart';
@@ -33,6 +36,13 @@ GoRouter buildRouter() => GoRouter(
   initialLocation: '/inicio',
   routes: [
     ...workoutRoutes,
+    GoRoute(
+      path: '/compartir',
+      builder: (context, _) {
+        final scope = AppScope.of(context);
+        return ShareScreen(source: DbShareDataSource(scope.db, scope.prefs));
+      },
+    ),
     GoRoute(path: '/reporte', builder: (_, _) => const ReportScreen()),
     GoRoute(path: '/gimnasios', builder: (_, _) => const GymsScreen()),
     GoRoute(path: '/perfil', builder: (_, _) => const EditProfileScreen()),
