@@ -28,7 +28,7 @@ void main() {
       dbFile: dbFile,
       photosDir: Directory('${tmp.path}/photos'),
       workDir: Directory('${tmp.path}/work'),
-      reopenDatabase: () async => db = AppDatabase(NativeDatabase(dbFile)),
+      reopenDatabase: (_) async => db = AppDatabase(NativeDatabase(dbFile)),
     );
     gateway = FakeDriveGateway();
     restored = 0;

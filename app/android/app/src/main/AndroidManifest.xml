@@ -4,6 +4,7 @@
     <!-- Guardar en Pictures: solo Android 9 o menor pide permiso -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <application
+        android:allowBackup="false"
         android:label="gymlog"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

@@ -80,12 +80,16 @@ GoRouter buildRouter() => GoRouter(
 
 final router = buildRouter();
 
+/// Mensajes que deben sobrevivir a la reconstrucción del árbol (p. ej. al restaurar).
+final rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
 class GymLogApp extends StatelessWidget {
   const GymLogApp({super.key});
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
         title: 'GymLog',
+        scaffoldMessengerKey: rootMessengerKey,
         theme: buildTheme(),
         routerConfig: router,
       );

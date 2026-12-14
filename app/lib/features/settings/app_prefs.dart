@@ -10,6 +10,9 @@ class AppPrefs extends ChangeNotifier {
   AppPrefs._(this._sp);
   final SharedPreferences _sp;
 
+  /// Para incluirlas en el respaldo.
+  SharedPreferences get sharedPreferences => _sp;
+
   static Future<AppPrefs> load() async =>
       AppPrefs._(await SharedPreferences.getInstance());
 
