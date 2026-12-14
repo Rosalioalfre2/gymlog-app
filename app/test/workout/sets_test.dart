@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gymlog/dates.dart';
 import 'package:gymlog/data/database.dart';
 import 'package:gymlog/features/workout/sets.dart';
 import 'package:gymlog/units.dart';
@@ -37,9 +38,9 @@ void main() {
     test('convierte a la unidad del gimnasio actual', () {
       final lb = s(10, 100 * kgPerLb, 100, WeightUnit.lb);
       expect(summarizeSets([lb], WeightUnit.lb), '1 × 10 · 100 lb');
-      expect(summarizeSets([lb], WeightUnit.kg), '1 × 10 · 45.4 kg');
+      expect(summarizeSets([lb], WeightUnit.kg), '1 × 10 · 45.36 kg');
       final kg = s(10, 60);
-      expect(summarizeSets([kg], WeightUnit.lb), '1 × 10 · 132.3 lb');
+      expect(summarizeSets([kg], WeightUnit.lb), '1 × 10 · 132.28 lb');
     });
   });
 
@@ -52,7 +53,8 @@ void main() {
       }
     });
     test('peso', () {
-      expect(parseWeight('0', WeightUnit.kg), 0);
+      expect(parseWeight('0', WeightUnit.kg), isNull); // peso > 0
+      expect(parseWeight('1,25', WeightUnit.kg), 1.25);
       expect(parseWeight('42,5', WeightUnit.kg), 42.5);
       expect(parseWeight('2000', WeightUnit.kg), 2000);
       expect(parseWeight('2000.1', WeightUnit.kg), isNull);
@@ -83,5 +85,29 @@ void main() {
     expect(relativeDay(DateTime(2026, 12, 12), now), 'Ayer');
     expect(relativeDay(DateTime(2026, 12, 7), now), 'Lun 7');
     expect(longDay(now, now), 'Hoy · domingo 13 dic');
+  });
+
+  test('número con 2 decimales sin ceros sobrantes', () {
+    expect([1.25, 2.5, 20.0, 22.5].map(numText), ['1.25', '2.5', '20', '22.5']);
+  });
+
+  test('días de calendario no se desplazan con DST', () {
+    // 2026-03-08 (EE. UU.) y 2026-03-29 (UE): el día local dura 23 h.
+    for (final (a, b) in [
+      (DateTime(2026, 3, 8), DateTime(2026, 3, 10)),
+      (DateTime(2026, 3, 28), DateTime(2026, 3, 30)),
+      (DateTime(2026, 11, 1), DateTime(2026, 11, 3)),
+    ]) {
+      expect(calendarDaysBetween(a, b), 2);
+      expect(relativeDay(a, b), isNot('Ayer'));
+    }
+    expect(
+      calendarDaysBetween(DateTime(2026, 12, 7, 23), DateTime(2026, 12, 13, 1)),
+      6,
+    );
+    expect(
+      calendarDaysBetween(DateTime(2026, 12, 13), DateTime(2026, 12, 7)),
+      -6,
+    );
   });
 }

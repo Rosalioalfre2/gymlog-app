@@ -1,3 +1,4 @@
+import '../../dates.dart';
 import '../../data/database.dart';
 import '../../units.dart';
 
@@ -10,17 +11,20 @@ int? parseReps(String s) {
   return v != null && v >= 1 && v <= maxReps ? v : null;
 }
 
-/// Peso en la unidad dada (acepta coma decimal). Entre 0 y [maxWeightKg]
-/// equivalentes; null si vacío o inválido.
+/// Peso en la unidad dada (acepta coma decimal). Mayor que 0 y hasta
+/// [maxWeightKg] equivalentes; null si vacío o inválido. Sin peso = ejercicio
+/// sin peso, no 0 kg (el volumen y los récords no se ensucian con ceros).
 double? parseWeight(String s, WeightUnit unit) {
   final v = double.tryParse(s.trim().replaceAll(',', '.'));
-  if (v == null || v.isNaN || v < 0 || toKg(v, unit) > maxWeightKg) return null;
+  if (v == null || v.isNaN || v <= 0 || toKg(v, unit) > maxWeightKg) {
+    return null;
+  }
   return v;
 }
 
-/// Un decimal como máximo, sin ".0" sobrante.
+/// Dos decimales como máximo (1.25), sin ceros sobrantes.
 String numText(double v) {
-  final r = double.parse(v.toStringAsFixed(1));
+  final r = double.parse(v.toStringAsFixed(2));
   return r == r.roundToDouble() ? r.toInt().toString() : r.toString();
 }
 
@@ -101,7 +105,7 @@ String longDay(DateTime d, DateTime now) {
 
 /// "Hoy", "Ayer" o "Lun 7".
 String relativeDay(DateTime d, DateTime now) {
-  final diff = dayOf(now).difference(dayOf(d)).inDays;
+  final diff = calendarDaysBetween(d, now);
   if (diff == 0) return 'Hoy';
   if (diff == 1) return 'Ayer';
   final n = _dias[d.weekday - 1];

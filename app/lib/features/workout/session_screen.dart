@@ -49,13 +49,21 @@ class _SessionScreenState extends State<SessionScreen> {
     if (mounted) setState(() => _items = items);
   }
 
+  bool _adding = false; // evita el doble toque en "+ Agregar ejercicio"
+
   Future<void> _add() async {
-    final ex = await WorkoutScope.of(context).pickExercise(context);
-    if (ex == null || !mounted) return;
-    final weId = await _store.addExercise(widget.workoutId, ex.id);
-    if (!mounted) return;
-    await context.push('/entreno/${widget.workoutId}/series/$weId');
-    _refresh();
+    if (_adding) return;
+    setState(() => _adding = true);
+    try {
+      final ex = await WorkoutScope.of(context).pickExercise(context);
+      if (ex == null || !mounted) return;
+      final weId = await _store.addExercise(widget.workoutId, ex.id);
+      if (!mounted) return;
+      await context.push('/entreno/${widget.workoutId}/series/$weId');
+      _refresh();
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
   }
 
   Future<void> _finish() async {
@@ -125,7 +133,10 @@ class _SessionScreenState extends State<SessionScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              OutlineAccentButton('+ Agregar ejercicio', onPressed: _add),
+              OutlineAccentButton(
+                '+ Agregar ejercicio',
+                onPressed: _adding ? null : _add,
+              ),
               const SizedBox(height: 16),
               PrimaryButton('Terminar entrenamiento', onPressed: _finish),
             ],

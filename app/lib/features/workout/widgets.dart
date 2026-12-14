@@ -30,7 +30,7 @@ class PrimaryButton extends StatelessWidget {
 class OutlineAccentButton extends StatelessWidget {
   const OutlineAccentButton(this.label, {super.key, required this.onPressed});
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => SizedBox(

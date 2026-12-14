@@ -19,10 +19,10 @@ double fromKg(double kg, WeightUnit unit) =>
     unit == WeightUnit.lb ? kg / kgPerLb : kg;
 
 /// Texto para mostrar un peso canónico en la unidad del gimnasio.
-/// Máx. 1 decimal, sin ".0" sobrante. Null = ejercicio sin peso.
+/// Máx. 2 decimales (discos de 1.25), sin ceros sobrantes. Null = ejercicio sin peso.
 String formatWeight(double? kg, WeightUnit unit) {
   if (kg == null) return '—';
-  final v = double.parse(fromKg(kg, unit).toStringAsFixed(1));
+  final v = double.parse(fromKg(kg, unit).toStringAsFixed(2));
   final s = v == v.roundToDouble() ? v.toInt().toString() : v.toString();
   return '$s ${unit.name}';
 }

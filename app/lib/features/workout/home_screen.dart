@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../dates.dart';
 import '../../data/database.dart';
 import '../../theme.dart';
 import 'sets.dart';
@@ -17,7 +18,7 @@ class _HomeData {
   final Workout? pending;
   final List<WorkoutSummary> recent;
 
-  /// Series por día, lunes (0) a domingo (6), más entrenos de la semana.
+  /// Series por día, lunes (0) a domingo (6), más días entrenados de la semana.
   final ({List<int> sets, int workouts}) week;
 }
 
@@ -59,11 +60,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<_HomeData> _load() async {
     final s = _store!;
     final now = DateTime.now();
-    final monday = dayOf(now).subtract(Duration(days: now.weekday - 1));
+    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
     final days = List.filled(7, 0);
-    final weekWorkouts = await s.finishedSince(monday);
+    final weekWorkouts = await s.since(monday);
     for (final w in weekWorkouts) {
-      final i = dayOf(w.date).difference(monday).inDays;
+      final i = calendarDaysBetween(monday, w.date);
       if (i >= 0 && i < 7) days[i] += (await s.summary(w)).sets;
     }
     return _HomeData(
@@ -71,7 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await s.activeGym(),
       await s.unfinished(),
       [for (final w in await s.lastFinished(2)) await s.summary(w)],
-      (sets: days, workouts: weekWorkouts.length),
+      (sets: days, workouts: days.where((n) => n > 0).length),
     );
   }
 

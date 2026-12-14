@@ -60,18 +60,44 @@ class WorkoutStore {
     return (await gyms.byId(id))!;
   }
 
-  Future<int> start(DateTime day, TimeSlot slot, int gymId) async =>
-      _bump(await workouts.add(dayOf(day), slot, gymId));
+  Future<int> start(DateTime day, TimeSlot slot, int gymId) async {
+    await _closeOrphans();
+    return _bump(await workouts.add(dayOf(day), slot, gymId));
+  }
+
+  /// Entrenamientos sin terminar que ya no son el actual ([keepId]): sin
+  /// series se eliminan; con series se marcan terminados (la tabla de series
+  /// no guarda hora, se usa la fecha del entrenamiento) para no perder datos.
+  Future<void> _closeOrphans({int? keepId}) async {
+    final open = await (db.select(
+      db.workouts,
+    )..where((w) => w.finishedAt.isNull())).get();
+    for (final w in open.where((w) => w.id != keepId)) {
+      if ((await summary(w)).sets == 0) {
+        await (db.delete(db.workouts)..where((x) => x.id.equals(w.id))).go();
+      } else {
+        await (db.update(db.workouts)..where((x) => x.id.equals(w.id))).write(
+          WorkoutsCompanion(finishedAt: Value(w.date)),
+        );
+      }
+    }
+  }
 
   Future<Workout?> workout(int id) =>
       (db.select(db.workouts)..where((w) => w.id.equals(id))).getSingleOrNull();
 
-  Future<Workout?> unfinished() =>
-      (db.select(db.workouts)
-            ..where((w) => w.finishedAt.isNull())
-            ..orderBy([(w) => OrderingTerm.desc(w.id)])
-            ..limit(1))
-          .getSingleOrNull();
+  /// El entrenamiento en curso más reciente; cierra los huérfanos antiguos.
+  Future<Workout?> unfinished() async {
+    final latest =
+        await (db.select(db.workouts)
+              ..where((w) => w.finishedAt.isNull())
+              ..orderBy([(w) => OrderingTerm.desc(w.id)])
+              ..limit(1))
+            .getSingleOrNull();
+    if (latest == null) return null;
+    await _closeOrphans(keepId: latest.id);
+    return latest;
+  }
 
   /// Termina el entrenamiento; si no tiene ejercicios lo descarta.
   Future<void> finish(int id) async {
@@ -97,8 +123,17 @@ class WorkoutStore {
   }
 
   Future<int> addExercise(int workoutId, int exerciseId) async {
-    final n = (await workouts.exercisesOf(workoutId)).length;
-    return _bump(await workouts.addExercise(workoutId, exerciseId, n));
+    // MAX+1 dentro de una transacción: un doble toque no repite posición.
+    return _bump(
+      await db.transaction(() async {
+        final last = (await workouts.exercisesOf(workoutId)).lastOrNull;
+        return workouts.addExercise(
+          workoutId,
+          exerciseId,
+          last == null ? 0 : last.position + 1,
+        );
+      }),
+    );
   }
 
   Future<void> removeExercise(int workoutId, int weId) async {
@@ -125,8 +160,10 @@ class WorkoutStore {
       reorder([for (final x in await workouts.exercisesOf(workoutId)) x.id]);
 
   Future<SetEntry> addSet(int weId, int reps, EnteredWeight? w) async {
-    final n = (await sets.of(weId)).length;
-    final id = await sets.add(weId, n, reps, w);
+    final id = await db.transaction(() async {
+      final last = (await sets.of(weId)).lastOrNull;
+      return sets.add(weId, last == null ? 0 : last.idx + 1, reps, w);
+    });
     _bump(null);
     return (db.select(
       db.setEntries,
@@ -213,12 +250,10 @@ class WorkoutStore {
     );
   }
 
-  Future<List<Workout>> finishedSince(DateTime from, {int? limit}) =>
+  /// Incluye el entrenamiento en curso: sus series ya están guardadas.
+  Future<List<Workout>> since(DateTime from, {int? limit}) =>
       (db.select(db.workouts)
-            ..where(
-              (w) =>
-                  w.finishedAt.isNotNull() & w.date.isBiggerOrEqualValue(from),
-            )
+            ..where((w) => w.date.isBiggerOrEqualValue(from))
             ..orderBy([
               (w) => OrderingTerm.desc(w.date),
               (w) => OrderingTerm.desc(w.id),
