@@ -111,6 +111,8 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Ej'));
     await settle(tester);
+    await tester.tap(find.text('Igual para todas'));
+    await settle(tester);
     await tester.enterText(find.byType(TextField).at(2), '99999');
     await tester.pump();
     expect(find.textContaining('mayor que 0 y hasta 4409 lb'), findsOneWidget);

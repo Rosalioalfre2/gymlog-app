@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-
 import '../../data/database.dart';
 import '../../theme.dart';
 import 'sets.dart';
@@ -32,14 +31,22 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   WorkoutStore? _store;
   Future<_HomeData>? _data;
+  bool _wasVisible = true;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final s = WorkoutScope.of(context).store;
+    // La pestaña vive en un IndexedStack: al volver a mostrarse TickerMode
+    // pasa de false a true; se recarga para ver cambios de perfil, etc.
+    final visible = TickerMode.valuesOf(context).enabled;
+    final reshown = visible && !_wasVisible && _store != null;
+    _wasVisible = visible;
     if (s != _store) {
       _store?.changes.removeListener(_reload);
       _store = s..changes.addListener(_reload);
+      _data = _load();
+    } else if (reshown) {
       _data = _load();
     }
   }

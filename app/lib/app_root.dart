@@ -119,7 +119,11 @@ class _AppRootState extends State<AppRoot> {
         db: appDb,
         prefs: widget.prefs,
         child: WorkoutScope(
-          store: WorkoutStore(appDb),
+          store: WorkoutStore(
+            appDb,
+            activeGymId: () => widget.prefs.activeGymId,
+            refresh: widget.prefs,
+          ),
           pickExercise: (context) => pickExercise(context, appDb),
           child: const GymLogApp(),
         ),

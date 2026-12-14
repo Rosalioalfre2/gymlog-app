@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../../data/database.dart';
 import '../../data/repositories.dart';
 import '../../units.dart';
+import '../catalog/catalog_data.dart';
 import 'sets.dart';
 
 /// Lo que el feature catálogo provee: abre el selector y devuelve el ejercicio.
@@ -27,11 +28,17 @@ class WorkoutSummary {
 /// Consultas y escrituras del registro de entrenamientos sobre los
 /// repositorios existentes. Toda serie se escribe al instante en SQLite.
 class WorkoutStore {
-  WorkoutStore(this.db)
+  /// [activeGymId]: gimnasio elegido en Ajustes (null = ninguno). [refresh]:
+  /// fuente externa (p. ej. las preferencias) cuyo cambio recarga las pantallas.
+  WorkoutStore(this.db, {this.activeGymId, Listenable? refresh})
     : gyms = GymRepository(db),
       workouts = WorkoutRepository(db),
       sets = SetRepository(db),
-      profile = ProfileRepository(db);
+      profile = ProfileRepository(db) {
+    refresh?.addListener(() => changes.value++);
+  }
+
+  final int? Function()? activeGymId;
 
   final AppDatabase db;
   final GymRepository gyms;
@@ -46,9 +53,14 @@ class WorkoutStore {
     return v;
   }
 
-  /// Gimnasio del último entrenamiento; si no hay, el primero; si no hay
-  /// ninguno, crea "Mi gimnasio" en kg.
+  /// Gimnasio activo de Ajustes si es válido; si no, el del último
+  /// entrenamiento; si no, el primero; si no hay ninguno, crea "Mi gimnasio".
   Future<Gym> activeGym() async {
+    final chosen = activeGymId?.call();
+    if (chosen != null) {
+      final g = await gyms.byId(chosen);
+      if (g != null) return g;
+    }
     final last = await workouts.recent(limit: 1);
     if (last.isNotEmpty) {
       final g = await gyms.byId(last.first.gymId);
@@ -170,6 +182,21 @@ class WorkoutStore {
     )..where((s) => s.id.equals(id))).getSingle();
   }
 
+  /// Inserta una serie en la posición [idx] y recorre las siguientes.
+  Future<int> insertSetAt(int weId, int idx, int reps, EnteredWeight? w) async {
+    final id = await db.transaction(() async {
+      await db.customUpdate(
+        'UPDATE set_entry SET idx = idx + 1 '
+        'WHERE workout_exercise_id = ? AND idx >= ?',
+        variables: [Variable.withInt(weId), Variable.withInt(idx)],
+        updates: {db.setEntries},
+      );
+      return sets.add(weId, idx, reps, w);
+    });
+    _bump(null);
+    return id;
+  }
+
   Future<void> updateSet(int id, int reps, EnteredWeight? w) async {
     await (db.update(db.setEntries)..where((s) => s.id.equals(id))).write(
       SetEntriesCompanion(
@@ -239,8 +266,8 @@ class WorkoutStore {
     final items = await this.items(w.id);
     final muscles = <String>{
       for (final i in items)
-        for (final m in i.exercise.primaryMuscles.split(','))
-          if (m.trim().isNotEmpty) m.trim(),
+        for (final m in splitMuscles(i.exercise.primaryMuscles))
+          if (m.trim().isNotEmpty) muscleLabel(m.trim()),
     };
     return WorkoutSummary(
       w,

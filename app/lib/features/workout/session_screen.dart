@@ -67,6 +67,32 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 
   Future<void> _finish() async {
+    final empty = _items.isEmpty;
+    final sets = _items.fold<int>(0, (a, i) => a + i.sets.length);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('¿Terminar entrenamiento?'),
+        content: Text(
+          empty
+              ? 'No tiene ejercicios: se descartará.'
+              : 'Se guardará con ${_items.length} '
+                    '${_items.length == 1 ? 'ejercicio' : 'ejercicios'} y '
+                    '$sets ${sets == 1 ? 'serie' : 'series'}.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(empty ? 'Descartar' : 'Terminar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
     await _store.finish(widget.workoutId);
     if (mounted) context.go('/inicio');
   }
@@ -101,10 +127,64 @@ class _SessionScreenState extends State<SessionScreen> {
     _refresh();
   }
 
+  Widget _header() {
+    final w = _workout;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Entrenamiento', style: titleStyle),
+        if (w != null)
+          Text(
+            '${relativeDay(w.date, DateTime.now())} · '
+            '${slotLabels[w.timeSlot]!.$1} · ${_gym?.name ?? ''}',
+            style: mutedStyle,
+          ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  Widget _empty() => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 24),
+    child: Text(
+      'Agrega tu primer ejercicio',
+      textAlign: TextAlign.center,
+      style: mutedStyle,
+    ),
+  );
+
+  Widget _buttons() => Column(
+    children: [
+      OutlineAccentButton(
+        '+ Agregar ejercicio',
+        onPressed: _adding ? null : _add,
+      ),
+      const SizedBox(height: 16),
+      PrimaryButton('Terminar entrenamiento', onPressed: _finish),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
-    final w = _workout;
     final unit = _gym?.unit ?? WeightUnit.kg;
+    // En horizontal los botones fijos taparían la lista: pasan al scroll.
+    final compact = MediaQuery.sizeOf(context).height < 500;
+    final list = ReorderableListView.builder(
+      buildDefaultDragHandles: false,
+      itemCount: _items.length,
+      onReorderItem: _reorder,
+      header: compact ? _header() : null,
+      footer: compact
+          ? Column(
+              children: [
+                if (_items.isEmpty) _empty(),
+                const SizedBox(height: 12),
+                _buttons(),
+              ],
+            )
+          : (_items.isEmpty ? _empty() : null),
+      itemBuilder: (c, idx) => _tile(_items[idx], idx, unit),
+    );
     return Scaffold(
       appBar: AppBar(
         backgroundColor: GymColors.fondo,
@@ -113,34 +193,17 @@ class _SessionScreenState extends State<SessionScreen> {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Entrenamiento', style: titleStyle),
-              if (w != null)
-                Text(
-                  '${relativeDay(w.date, DateTime.now())} · '
-                  '${slotLabels[w.timeSlot]!.$1} · ${_gym?.name ?? ''}',
-                  style: mutedStyle,
+          child: compact
+              ? list
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _header(),
+                    Expanded(child: list),
+                    const SizedBox(height: 12),
+                    _buttons(),
+                  ],
                 ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: ReorderableListView.builder(
-                  buildDefaultDragHandles: false,
-                  itemCount: _items.length,
-                  onReorderItem: _reorder,
-                  itemBuilder: (c, idx) => _tile(_items[idx], idx, unit),
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlineAccentButton(
-                '+ Agregar ejercicio',
-                onPressed: _adding ? null : _add,
-              ),
-              const SizedBox(height: 16),
-              PrimaryButton('Terminar entrenamiento', onPressed: _finish),
-            ],
-          ),
         ),
       ),
     );
@@ -180,10 +243,7 @@ class _SessionScreenState extends State<SessionScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        [
-                          if (ex.primaryMuscles.isNotEmpty) ex.primaryMuscles,
-                          if (ex.equipment != null) ex.equipment!,
-                        ].join(' · '),
+                        exerciseLine(ex),
                         style: const TextStyle(
                           fontSize: 12,
                           color: GymColors.textoTenue,

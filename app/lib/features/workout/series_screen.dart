@@ -16,7 +16,7 @@ class _Row {
     : reps = TextEditingController(text: reps),
       weight = TextEditingController(text: weight),
       keptText = weight;
-  final int id;
+  int? id; // null = aún sin guardar (fila precargada)
   final TextEditingController reps;
   final TextEditingController weight;
 
@@ -87,26 +87,79 @@ class _SeriesScreenState extends State<SeriesScreen> {
     if (!mounted) return;
     setState(() {
       _item = item;
-      for (final s in item.sets) {
-        final sw = shownWeight(s, _unit);
-        _rows.add(
-          _Row(
-            s.id,
-            '${s.reps}',
-            sw == null ? '' : numText(sw),
-            s.enteredWeight == null
-                ? null
-                : EnteredWeight(s.enteredWeight!, s.enteredUnit!),
-          ),
-        );
-      }
-      _same = item.sets.isEmpty;
       final first = item.sets.isEmpty ? null : item.sets.first;
       _n.text = '${item.sets.isEmpty ? 3 : item.sets.length}';
       _reps.text = '${first?.reps ?? 10}';
       _weight.text = first == null
           ? _defaultWeight
           : numText(shownWeight(first, _unit) ?? 0);
+      if (item.sets.isEmpty) {
+        // Como el diseño 06: 3 filas listas; se guardan al ser válidas.
+        for (var k = 0; k < 3; k++) {
+          _rows.add(_Row(null, '10', _defaultWeight, null));
+        }
+      } else {
+        _loadRows(item.sets);
+      }
+    });
+  }
+
+  _Row _rowOf(SetEntry s) {
+    final sw = shownWeight(s, _unit);
+    return _Row(
+      s.id,
+      '${s.reps}',
+      sw == null ? '' : numText(sw),
+      s.enteredWeight == null
+          ? null
+          : EnteredWeight(s.enteredWeight!, s.enteredUnit!),
+    );
+  }
+
+  void _loadRows(List<SetEntry> sets) {
+    for (final r in _rows) {
+      r.reps.dispose();
+      r.weight.dispose();
+    }
+    _rows
+      ..clear()
+      ..addAll(sets.map(_rowOf));
+  }
+
+  /// Cambia de modo sin perder series: de "Igual" a filas genera las N
+  /// filas; de filas a "Igual" toma cantidad y valores de la primera.
+  Future<void> _setMode(bool same) async {
+    if (same == _same) return;
+    if (same) {
+      setState(() {
+        if (_rows.isNotEmpty) {
+          _n.text = '${_rows.length}';
+          _reps.text = _rows.first.reps.text;
+          _weight.text = _rows.first.weight.text;
+        }
+        _same = true;
+      });
+      return;
+    }
+    final n = _nVal, reps = parseReps(_reps.text);
+    final w = parseWeight(_weight.text, _unit);
+    if (n == null || reps == null || (_hasWeight && w == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Revisa los valores: $_limitsText')),
+      );
+      return;
+    }
+    await _store.replaceSets(
+      widget.workoutExerciseId,
+      n,
+      reps,
+      _hasWeight ? EnteredWeight(w!, _unit) : null,
+    );
+    final sets = await _store.sets.of(widget.workoutExerciseId);
+    if (!mounted) return;
+    setState(() {
+      _loadRows(sets);
+      _same = false;
     });
   }
 
@@ -122,12 +175,28 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final reps = parseReps(r.reps.text);
     final w = _weightFor(r);
     final ok = reps != null && (!_hasWeight || w != null);
+    // Fila precargada incompleta: se marca recién al guardar el ejercicio.
+    if (!ok && r.id == null) return;
     if (ok) {
       r.kept = w;
       r.keptText = r.weight.text;
-      await _store.updateSet(r.id, reps, w);
+      if (r.id == null) {
+        await _persistNew(r, reps, w);
+      } else {
+        await _store.updateSet(r.id!, reps, w);
+      }
     }
     if (r.error == ok && mounted) setState(() => r.error = !ok);
+  }
+
+  /// Guarda una fila precargada en su posición visual.
+  Future<void> _persistNew(_Row r, int reps, EnteredWeight? w) async {
+    final idx = _rows
+        .takeWhile((x) => x != r)
+        .where((x) => x.id != null)
+        .length;
+    r.id = -1; // reserva: evita un 2.º insert mientras se guarda
+    r.id = await _store.insertSetAt(widget.workoutExerciseId, idx, reps, w);
   }
 
   /// Agrega una serie copiando los valores VÁLIDOS de la anterior (o los de
@@ -170,17 +239,20 @@ class _SeriesScreenState extends State<SeriesScreen> {
       );
       return;
     }
-    final s = await _store.addSet(widget.workoutExerciseId, reps, w);
+    final id = await _store.insertSetAt(
+      widget.workoutExerciseId,
+      _rows.where((x) => x.id != null).length,
+      reps,
+      w,
+    );
     if (!mounted) return;
     setState(
-      () => _rows.add(
-        _Row(s.id, '${s.reps}', w == null ? '' : numText(w.value), w),
-      ),
+      () => _rows.add(_Row(id, '$reps', w == null ? '' : numText(w.value), w)),
     );
   }
 
   Future<void> _removeRow(_Row r) async {
-    await _store.deleteSet(widget.workoutExerciseId, r.id);
+    if (r.id != null) await _store.deleteSet(widget.workoutExerciseId, r.id!);
     if (!mounted) return;
     setState(() => _rows.remove(r));
   }
@@ -215,11 +287,18 @@ class _SeriesScreenState extends State<SeriesScreen> {
         reps,
         _hasWeight ? EnteredWeight(w!, _unit) : null,
       );
-    } else if (_rows.any((r) => r.error)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Revisa las series en rojo: $_limitsText')),
-      );
-      return;
+    } else {
+      // Filas precargadas aún sin guardar: se guardan o se marcan en rojo.
+      for (final r in _rows.where((r) => r.id == null)) {
+        await _saveRow(r);
+      }
+      if (_rows.any((r) => r.error)) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Revisa las series en rojo: $_limitsText')),
+        );
+        return;
+      }
     }
     if (mounted) context.pop();
   }
@@ -238,13 +317,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(ex.name, style: titleStyle.copyWith(fontSize: 26)),
-              Text(
-                [
-                  if (ex.primaryMuscles.isNotEmpty) ex.primaryMuscles,
-                  if (ex.equipment != null) ex.equipment!,
-                ].join(' · '),
-                style: mutedStyle,
-              ),
+              Text(exerciseLine(ex), style: mutedStyle),
               const SizedBox(height: 16),
               _modeToggle(),
               const SizedBox(height: 20),
@@ -277,7 +350,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
               label: label,
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => setState(() => _same = same),
+                onTap: () => _setMode(same),
                 child: Container(
                   height: 48,
                   alignment: Alignment.center,
@@ -395,6 +468,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
     ),
   );
 
+  static OutlineInputBorder _border(Color c) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(14),
+    borderSide: BorderSide(color: c, width: 2),
+  );
+
   Widget _field(
     TextEditingController c,
     String label,
@@ -406,25 +484,27 @@ class _SeriesScreenState extends State<SeriesScreen> {
     textAlign: TextAlign.center,
     keyboardType: TextInputType.numberWithOptions(decimal: decimal),
     inputFormatters: [
-      FilteringTextInputFormatter.allow(
-        decimal ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
-      ),
+      decimal
+          ? const DecimalInputFormatter()
+          : FilteringTextInputFormatter.digitsOnly,
     ],
     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+    onTap: () => selectAll(c),
     onChanged: (_) => onChanged(),
     decoration: InputDecoration(
       semanticCounterText: label,
       hintText: label,
       hintStyle: const TextStyle(fontSize: 0),
       filled: true,
-      fillColor: GymColors.tarjeta2,
+      fillColor: error ? const Color(0xFF3A1A1A) : GymColors.tarjeta2,
       errorText: error ? '' : null,
       errorStyle: const TextStyle(height: 0, fontSize: 0),
       contentPadding: const EdgeInsets.symmetric(vertical: 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
+      border: _border(Colors.transparent),
+      enabledBorder: _border(error ? Colors.redAccent : Colors.transparent),
+      focusedBorder: _border(error ? Colors.redAccent : GymColors.acento),
+      errorBorder: _border(Colors.redAccent),
+      focusedErrorBorder: _border(Colors.redAccent),
     ),
   );
 
@@ -497,10 +577,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
               decimal: step is double,
             ),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(
-                step is double ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
-              ),
+              step is double
+                  ? const DecimalInputFormatter()
+                  : FilteringTextInputFormatter.digitsOnly,
             ],
+            onTap: () => selectAll(c),
             onChanged: (_) => setState(() {}),
             style: TextStyle(
               fontSize: 28,
