@@ -47,6 +47,11 @@ void main() {
         2,
       );
     });
+    test('a las 00:01 sin entreno aún hoy, la racha de ayer sigue viva', () {
+      final days = {DateTime(2026, 12, 13), DateTime(2026, 12, 12), DateTime(2026, 12, 11)};
+      expect(currentStreak(days, DateTime(2026, 12, 14, 0, 1)), 3);
+      expect(currentStreak(days, DateTime(2026, 12, 15, 0, 1)), 0);
+    });
     test('sin entreno hoy ni ayer = 0; sin datos = 0', () {
       expect(currentStreak({DateTime(2026, 12, 10)}, today), 0);
       expect(currentStreak({}, today), 0);
