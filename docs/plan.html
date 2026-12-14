@@ -47,7 +47,7 @@
   <div class="card hl"><h3>Límite importante: iOS</h3>
     <p>Esta máquina es Linux. Flutter <b>no puede compilar para iOS sin macOS + Xcode</b>. Se desarrolla y prueba en Android; iOS se compila en GitHub Actions con un runner macOS. El código es el mismo.</p></div>
   <div class="card"><h3>Sin verificar aún</h3>
-    <ul><li>Licencia y calidad de free-exercise-db</li><li>Que el scope <code>drive.file</code> baste para listar backups propios</li></ul></div>
+    <ul><li>Licencia de las imágenes de free-exercise-db (los datos son Unlicense)</li><li>Que el scope <code>drive.file</code> baste para listar backups propios</li></ul></div>
 </div>
 
 <h2 id="fases">Fases</h2>
@@ -55,7 +55,7 @@
 <div class="phase"><div class="num">0</div><div class="card">
   <h3>Cimientos <span class="tag">1 sesión</span></h3>
   <ul>
-    <li><code>flutter create</code> en <code>GymLog/app</code>, Android + iOS, id <code>com.gymlog.app</code></li>
+    <li><code>flutter create</code> en <code>GymLog/app</code>, Android + iOS, id <code>com.roa.gymlog</code></li>
     <li>Tema oscuro con los colores del diseño: fondo <code>#0B0D10</code>, tarjeta <code>#151A20</code>, acento <code>#C6F432</code></li>
     <li>Navegación inferior de 4 pestañas con <code>go_router</code></li>
     <li>Paquetes mínimos: <code>drift</code>, <code>sqlite3_flutter_libs</code>, <code>path_provider</code>, <code>go_router</code></li>
@@ -79,7 +79,7 @@
     <li><b>Primero:</b> confirmar licencia de free-exercise-db leyendo el repositorio. Si no sirve, usar otra fuente o catálogo propio mínimo.</li>
     <li>Script único que convierte el JSON a un asset compacto y mapea músculos a Brazo / Pierna / Pecho / Espalda / Hombro / Core</li>
     <li>Carga inicial a SQLite en el primer arranque</li>
-    <li>Imágenes bajo demanda con caché; sin red se ve un marcador</li>
+    <li><b>Sin imágenes del catálogo:</b> la licencia de las imágenes de free-exercise-db es dudosa (verificado). Se muestra un icono por grupo muscular, o la foto propia del usuario</li>
     <li>Pantallas 4, 5 y 7 (catálogo, detalle, crear ejercicio propio con foto por <code>image_picker</code>)</li>
   </ul>
   <p class="mut"><b>Listo cuando:</b> buscar "prensa" devuelve resultados, los filtros combinan tipo + músculo, y un ejercicio propio con foto sobrevive a reiniciar la app.</p>
@@ -186,7 +186,7 @@
   <tr><td>Pérdida de datos si se cierra la app a mitad de entreno</td><td>Guardar cada serie al editarla</td></tr>
   <tr><td>Aprobación de Google para el scope de Drive</td><td><code>drive.file</code> no es restringido, pero se prueba con una cuenta real al inicio de la fase 5</td></tr>
   <tr><td>iOS sin probar durante el desarrollo</td><td>Evitar código solo-Android; probar en Mac o CI antes de publicar</td></tr>
-  <tr><td>Imágenes del catálogo sin conexión</td><td>Marcador visible y reintento; el registro nunca depende de la imagen</td></tr>
+  <tr><td>Imágenes del catálogo con copyright dudoso</td><td>No se empaquetan ni se enlazan; el registro nunca depende de una imagen. Se buscan imágenes con licencia clara más adelante</td></tr>
 </table>
 
 <h2 id="decisiones">Decisiones que necesito de ti</h2>

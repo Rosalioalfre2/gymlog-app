@@ -15,12 +15,12 @@ Flutter + SQLite (`drift`). Un solo código para Android e iOS.
 - Requiere proyecto en Google Cloud con OAuth client Android (SHA-1) e iOS.
 
 ## Catálogo de ejercicios
-Fuente: free-exercise-db (github.com/yuhonas/free-exercise-db, dominio público). ~870 ejercicios con `name`, `equipment`, `primaryMuscles`, `secondaryMuscles`, `instructions`, `images`.
-- JSON empaquetado en la app; imágenes descargadas bajo demanda y cacheadas.
+Fuente: free-exercise-db (github.com/yuhonas/free-exercise-db). Datos JSON: Unlicense (verificado en el repo). Las imágenes NO son seguras de usar: su README dice que no se asuma dominio público y el issue #13 sigue abierto. ~870 ejercicios con `name`, `equipment`, `primaryMuscles`, `secondaryMuscles`, `instructions`, `images`.
+- JSON (solo texto) empaquetado en la app. Sin imágenes del catálogo hasta resolver su licencia: se muestra un icono por grupo muscular o la foto propia del usuario.
 - Músculos agrupados: Brazo, Pierna, Pecho, Espalda, Hombro, Core.
 - Nombres en inglés en v1; traducción al español pendiente.
 - Ejercicio propio: nombre, foto, tipo, músculos, gimnasio opcional.
-- Pendiente de verificar antes de empaquetar: licencia y calidad de datos del repositorio.
+- Pendiente: conseguir imágenes con licencia clara (p. ej. ilustraciones propias o una fuente CC) antes de mostrarlas en la app.
 
 ## Modelo de datos (SQLite)
 - `gym(id, name, unit 'kg'|'lb')`
