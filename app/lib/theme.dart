@@ -30,15 +30,21 @@ ThemeData buildTheme() {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: GymColors.tarjeta,
       indicatorColor: GymColors.acento,
-      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+      iconTheme: WidgetStateProperty.resolveWith(
+        (s) => IconThemeData(
           color: s.contains(WidgetState.selected)
               ? GymColors.sobreAcento
-              : GymColors.textoTenue)),
-      labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+              : GymColors.textoTenue,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => TextStyle(
           fontSize: 12,
           color: s.contains(WidgetState.selected)
               ? GymColors.texto
-              : GymColors.textoTenue)),
+              : GymColors.textoTenue,
+        ),
+      ),
     ),
   );
 }

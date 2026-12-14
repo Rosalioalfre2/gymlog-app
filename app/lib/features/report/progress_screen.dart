@@ -333,8 +333,7 @@ class _Chart extends StatelessWidget {
   Widget build(BuildContext context) {
     final t0 = series.first.$1;
     final spots = [
-      for (final (d, v) in series)
-        FlSpot(daysBetween(t0, d).toDouble(), v),
+      for (final (d, v) in series) FlSpot(daysBetween(t0, d).toDouble(), v),
     ];
     final last = spots.last.x;
     String label(double x) {

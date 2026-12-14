@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -7,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gymlog/features/share/share_card.dart';
 import 'package:gymlog/features/share/share_data.dart';
 import 'package:gymlog/features/share/share_image.dart';
+import 'package:gymlog/features/settings/profile_avatar.dart';
 import 'package:gymlog/features/share/share_screen.dart';
 import 'package:gymlog/theme.dart';
 import 'package:gymlog/units.dart';
@@ -226,7 +228,7 @@ void main() {
       );
       expect(t.getSize(chip.first).height, greaterThanOrEqualTo(48));
       await t.tap(find.text('Esta semana'));
-      await t.tap(find.text('Historia 9:16'));
+      await t.tap(find.text('Historia'));
       await t.tap(find.text('Nombre del gimnasio'));
       await t.pumpAndSettle();
       expect(src.loaded.last, SharePeriod.semana);
@@ -257,7 +259,10 @@ void main() {
             path: '/',
             builder: (_, _) => ShareScreen(source: MemorySource([], today)),
           ),
-          GoRoute(path: '/entreno/nuevo', builder: (_, _) => const Text('NUEVO')),
+          GoRoute(
+            path: '/entreno/nuevo',
+            builder: (_, _) => const Text('NUEVO'),
+          ),
         ],
       );
       await t.binding.setSurfaceSize(const Size(390, 1000));
@@ -312,5 +317,219 @@ void main() {
         expect(h.getUint32(20), alto);
       });
     }
+  });
+
+  group('correcciones de la prueba en emulador', () {
+    Future<void> open(WidgetTester t, {Size? size, double scale = 1}) async {
+      t.view.physicalSize = size ?? const Size(390, 1400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(),
+          builder: (c, w) => MediaQuery(
+            data: MediaQuery.of(c)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: w!,
+          ),
+          home: ShareScreen(source: MemorySource(rows, today)),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('1: Formato en una fila de dos chips >= 48', (t) async {
+      await open(t, size: const Size(600, 1400)); // fuente de prueba ancha
+      final a = t.getRect(find.text('Cuadrada'));
+      final b = t.getRect(find.text('Historia'));
+      expect(a.center.dy, b.center.dy);
+      expect(b.left, greaterThan(a.right));
+      final chip = find.ancestor(
+        of: find.text('Cuadrada'),
+        matching: find.byType(InkWell),
+      );
+      expect(t.getSize(chip).height, greaterThanOrEqualTo(48));
+      expect(t.getSize(chip).width, lessThan(200));
+      final gap =
+          t.getRect(find.text('Formato')).top -
+          t.getRect(find.text('Este mes').first).bottom;
+      expect(gap, greaterThan(16));
+    });
+
+    testWidgets('2a: sin calendario ni récords, 4 barras con título', (
+      t,
+    ) async {
+      await t.pumpWidget(
+        host(
+          ShareCard(
+            data: sample(),
+            options: const ShareOptions(calendario: false, records: false),
+            format: ShareFormat.cuadrada,
+          ),
+        ),
+      );
+      expect(find.text('Músculos más trabajados'), findsOneWidget);
+      final bars = t.getRect(find.byType(LinearProgressIndicator).last);
+      final card = t.getRect(find.byType(ShareCard));
+      expect(card.bottom - bars.bottom, lessThan(110)); // sin hueco grande
+    });
+
+    testWidgets('2b: historia llena la altura y preview 9:16', (t) async {
+      await t.pumpWidget(
+        host(
+          ShareCard(
+            data: sample(),
+            options: const ShareOptions(),
+            format: ShareFormat.historia,
+          ),
+        ),
+      );
+      // récords como 3 filas apiladas
+      final ys = [
+        for (final n in ['Prensa de piernas', 'Press de pecho', 'Remo'])
+          t.getRect(find.text(n)).top,
+      ];
+      expect(ys[0] < ys[1] && ys[1] < ys[2], isTrue);
+      // celdas del calendario grandes
+      final cell = t.getSize(
+        find
+            .descendant(
+              of: find.bySemanticsLabel('Calendario de calor'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(cell.width, greaterThanOrEqualTo(36));
+
+      await open(t);
+      await t.tap(find.text('Historia'));
+      await t.pumpAndSettle();
+      final r = t.getRect(find.byType(ShareCard));
+      expect(r.width / r.height, closeTo(9 / 16, 0.01));
+    });
+
+    testWidgets('2c: sin nombre ni foto usa ProfileAvatar con icono', (
+      t,
+    ) async {
+      await t.pumpWidget(
+        host(
+          ShareCard(
+            data: sample(nombre: ''),
+            options: const ShareOptions(),
+            format: ShareFormat.cuadrada,
+          ),
+        ),
+      );
+      expect(find.byType(ProfileAvatar), findsOneWidget);
+      expect(find.byIcon(Icons.person), findsOneWidget);
+    });
+
+    testWidgets('2d: récord largo en 2 líneas', (t) async {
+      final d = ShareData(
+        entrenos: 1,
+        rachaDias: 1,
+        seriesTotales: 1,
+        niveles: const [1],
+        records: const [
+          ShareRecord('Barbell Bench Press - Medium Grip Extra Long', 80),
+        ],
+        musculos: const [],
+        etiquetaPeriodo: 'x',
+      );
+      await t.pumpWidget(
+        host(
+          ShareCard(
+            data: d,
+            options: const ShareOptions(calendario: false),
+            format: ShareFormat.cuadrada,
+          ),
+        ),
+      );
+      expect(t.widget<Text>(find.textContaining('Barbell')).maxLines, 2);
+    });
+
+    testWidgets('3a: PNG opaco con fondo #0B0D10 en las esquinas', (t) async {
+      final key = GlobalKey();
+      await t.pumpWidget(
+        host(
+          RepaintBoundary(
+            key: key,
+            child: ShareCard(
+              data: sample(),
+              options: const ShareOptions(),
+              format: ShareFormat.cuadrada,
+            ),
+          ),
+        ),
+      );
+      final rgba = await t.runAsync(() async {
+        final png = await renderPng(
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary,
+        );
+        final codec = await ui.instantiateImageCodec(png);
+        final img = (await codec.getNextFrame()).image;
+        return (await img.toByteData())!;
+      });
+      expect(
+        [
+          rgba!.getUint8(0),
+          rgba.getUint8(1),
+          rgba.getUint8(2),
+          rgba.getUint8(3),
+        ],
+        [0x0B, 0x0D, 0x10, 255],
+      );
+    });
+
+    test('3b: nombre único con fecha y hora', () {
+      expect(
+        shareFileName(DateTime(2026, 3, 4, 5, 6, 7)),
+        'gymlog-progreso-20260304-050607',
+      );
+    });
+
+    testWidgets('4: texto 1.5x, los tres periodos igual de grandes', (t) async {
+      await open(t, scale: 1.5);
+      final sizes = [
+        for (final l in SharePeriod.values)
+          t.getSize(
+            find.ancestor(
+              of: find.text(l.label),
+              matching: find.byType(InkWell),
+            ),
+          ),
+      ];
+      expect(sizes[0], sizes[1]);
+      expect(sizes[1], sizes[2]);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('5: interruptores con colores del diseño', (t) async {
+      await open(t);
+      final off = t.widget<SwitchListTile>(find.byType(SwitchListTile).last);
+      expect(off.value, isFalse);
+      expect(off.trackColor!.resolve({}), const Color(0xFF3A444F));
+      expect(off.thumbColor!.resolve({}), GymColors.textoTenue);
+      expect(off.trackColor!.resolve({WidgetState.selected}), GymColors.acento);
+      expect(
+        off.thumbColor!.resolve({WidgetState.selected}),
+        GymColors.sobreAcento,
+      );
+    });
+
+    testWidgets('6: horizontal limita la vista previa al 60 %', (t) async {
+      await open(t, size: const Size(844, 390));
+      expect(
+        t
+            .getSize(
+              find.ancestor(
+                of: find.byType(ShareCard),
+                matching: find.byType(FittedBox),
+              ),
+            )
+            .height,
+        lessThanOrEqualTo(390 * 0.6 + 1),
+      );
+    });
   });
 }

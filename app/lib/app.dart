@@ -61,18 +61,20 @@ GoRouter buildRouter() => GoRouter(
       ),
       branches: [
         for (final t in _tabs)
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: t.path,
-              builder: (_, _) => switch (t.path) {
-                '/inicio' => const HomeScreen(),
-                '/catalogo' => CatalogScreen(db: appDb),
-                '/progreso' => const ProgressScreen(),
-                '/ajustes' => const SettingsScreen(),
-                _ => Center(child: Text(t.label)),
-              },
-            ),
-          ]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: t.path,
+                builder: (_, _) => switch (t.path) {
+                  '/inicio' => const HomeScreen(),
+                  '/catalogo' => CatalogScreen(db: appDb),
+                  '/progreso' => const ProgressScreen(),
+                  '/ajustes' => const SettingsScreen(),
+                  _ => Center(child: Text(t.label)),
+                },
+              ),
+            ],
+          ),
       ],
     ),
   ],
@@ -88,9 +90,9 @@ class GymLogApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
-        title: 'GymLog',
-        scaffoldMessengerKey: rootMessengerKey,
-        theme: buildTheme(),
-        routerConfig: router,
-      );
+    title: 'GymLog',
+    scaffoldMessengerKey: rootMessengerKey,
+    theme: buildTheme(),
+    routerConfig: router,
+  );
 }

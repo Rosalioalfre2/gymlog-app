@@ -27,7 +27,11 @@ class DbShareDataSource implements ShareDataSource {
     final start = switch (period) {
       SharePeriod.semana => DateTime(today.year, today.month, today.day - 6),
       SharePeriod.mes => DateTime(today.year, today.month),
-      SharePeriod.noventaDias => DateTime(today.year, today.month, today.day - 89),
+      SharePeriod.noventaDias => DateTime(
+        today.year,
+        today.month,
+        today.day - 89,
+      ),
     };
     final end = DateTime(today.year, today.month, today.day + 1);
     final range = [
@@ -72,7 +76,8 @@ class DbShareDataSource implements ShareDataSource {
         .get();
 
     final setsByDay = <DateTime, int>{
-      for (final x in perDay) DateTime.parse(x.read<String>('d')): x.read<int>('n'),
+      for (final x in perDay)
+        DateTime.parse(x.read<String>('d')): x.read<int>('n'),
     };
     final byGroup = <String, int>{};
     for (final g in groups) {
@@ -80,7 +85,11 @@ class DbShareDataSource implements ShareDataSource {
       byGroup[k] = (byGroup[k] ?? 0) + g.read<int>('n');
     }
     final niveles = <int>[];
-    for (var d = start; !d.isAfter(today); d = DateTime(d.year, d.month, d.day + 1)) {
+    for (
+      var d = start;
+      !d.isAfter(today);
+      d = DateTime(d.year, d.month, d.day + 1)
+    ) {
       niveles.add(heatLevel(setsByDay[d] ?? 0));
     }
 

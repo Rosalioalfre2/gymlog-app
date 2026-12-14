@@ -105,9 +105,6 @@ void main() {
       daysBetween(DateTime(2026, 12, 7, 23), DateTime(2026, 12, 13, 1)),
       6,
     );
-    expect(
-      daysBetween(DateTime(2026, 12, 13), DateTime(2026, 12, 7)),
-      -6,
-    );
+    expect(daysBetween(DateTime(2026, 12, 13), DateTime(2026, 12, 7)), -6);
   });
 }

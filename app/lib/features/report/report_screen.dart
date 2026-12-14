@@ -55,10 +55,22 @@ class _ReportScreenState extends State<ReportScreen> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
-          TextButton.icon(
-            onPressed: () => context.push('/compartir'),
-            icon: const Icon(Icons.ios_share, size: 20),
-            label: const Text('Compartir'),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: OutlinedButton.icon(
+              onPressed: () => context.push('/compartir'),
+              icon: const Icon(Icons.ios_share, size: 20),
+              label: const Text('Compartir'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: GymColors.acento,
+                side: const BorderSide(color: GymColors.acento, width: 1.5),
+                minimumSize: const Size(48, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                textStyle: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
           ),
         ],
       ),

@@ -62,8 +62,11 @@ class SetEntries extends Table {
   @override
   String get tableName => 'set_entry';
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get workoutExerciseId =>
-      integer().references(WorkoutExercises, #id, onDelete: KeyAction.cascade)();
+  IntColumn get workoutExerciseId => integer().references(
+    WorkoutExercises,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
   IntColumn get idx => integer()();
   IntColumn get reps => integer()();
   // Null en ejercicios sin peso (peso corporal).
@@ -83,14 +86,16 @@ class Profiles extends Table {
 }
 
 @DriftDatabase(
-    tables: [Gyms, Exercises, Workouts, WorkoutExercises, SetEntries, Profiles])
+  tables: [Gyms, Exercises, Workouts, WorkoutExercises, SetEntries, Profiles],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   static Future<AppDatabase> open() async {
     final dir = await getApplicationDocumentsDirectory();
-    return AppDatabase(NativeDatabase.createInBackground(
-        File('${dir.path}/gymlog.sqlite')));
+    return AppDatabase(
+      NativeDatabase.createInBackground(File('${dir.path}/gymlog.sqlite')),
+    );
   }
 
   @override
@@ -98,16 +103,17 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
-        // Agregar aquí un `if (from < N)` por cada subida de schemaVersion.
-        onUpgrade: (m, from, to) async {
-          if (from < 2) {
-            await m.addColumn(workouts, workouts.finishedAt);
-            // Lo ya registrado antes de v2 cuenta como terminado.
-            await customStatement(
-                'UPDATE workout SET finished_at = date WHERE finished_at IS NULL');
-          }
-        },
-        beforeOpen: (details) => customStatement('PRAGMA foreign_keys = ON'),
-      );
+    onCreate: (m) => m.createAll(),
+    // Agregar aquí un `if (from < N)` por cada subida de schemaVersion.
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(workouts, workouts.finishedAt);
+        // Lo ya registrado antes de v2 cuenta como terminado.
+        await customStatement(
+          'UPDATE workout SET finished_at = date WHERE finished_at IS NULL',
+        );
+      }
+    },
+    beforeOpen: (details) => customStatement('PRAGMA foreign_keys = ON'),
+  );
 }

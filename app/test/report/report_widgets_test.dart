@@ -110,6 +110,7 @@ void main() {
       expect(find.text('Diciembre 2026'), findsOneWidget);
       expect(find.text('Entrenos'), findsOneWidget);
       expect(find.text('Músculos más trabajados'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Compartir'), findsOneWidget);
       expect(
         t
             .widget<IconButton>(

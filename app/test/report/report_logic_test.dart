@@ -48,7 +48,11 @@ void main() {
       );
     });
     test('a las 00:01 sin entreno aún hoy, la racha de ayer sigue viva', () {
-      final days = {DateTime(2026, 12, 13), DateTime(2026, 12, 12), DateTime(2026, 12, 11)};
+      final days = {
+        DateTime(2026, 12, 13),
+        DateTime(2026, 12, 12),
+        DateTime(2026, 12, 11),
+      };
       expect(currentStreak(days, DateTime(2026, 12, 14, 0, 1)), 3);
       expect(currentStreak(days, DateTime(2026, 12, 15, 0, 1)), 0);
     });
@@ -91,11 +95,14 @@ void main() {
     expect(muscleGroupOf(''), 'Otros');
   });
 
-  test('muscleGroupOf agrupa músculos del catálogo y respeta grupos propios', () {
-    expect(muscleGroupOf('quadriceps,glutes'), 'Pierna');
-    expect(muscleGroupOf('lower back'), 'Espalda');
-    expect(muscleGroupOf('Pecho'), 'Pecho');
-    expect(muscleGroupOf(''), 'Otros');
-    expect(muscleGroupOf('algo raro'), 'Otros');
-  });
+  test(
+    'muscleGroupOf agrupa músculos del catálogo y respeta grupos propios',
+    () {
+      expect(muscleGroupOf('quadriceps,glutes'), 'Pierna');
+      expect(muscleGroupOf('lower back'), 'Espalda');
+      expect(muscleGroupOf('Pecho'), 'Pecho');
+      expect(muscleGroupOf(''), 'Otros');
+      expect(muscleGroupOf('algo raro'), 'Otros');
+    },
+  );
 }

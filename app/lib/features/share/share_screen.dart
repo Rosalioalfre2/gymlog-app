@@ -103,6 +103,7 @@ class _ShareScreenState extends State<ShareScreen> {
           ),
           const SizedBox(height: 16),
           _periodos(),
+          const SizedBox(height: 20),
           if (_error)
             const Padding(
               padding: EdgeInsets.all(32),
@@ -117,7 +118,7 @@ class _ShareScreenState extends State<ShareScreen> {
             _vacio()
           else ...[
             _formato(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             _preview(d),
             const SizedBox(height: 24),
             const Text(
@@ -175,17 +176,20 @@ class _ShareScreenState extends State<ShareScreen> {
       color: GymColors.tarjeta,
       borderRadius: BorderRadius.circular(16),
     ),
-    child: Row(
-      children: [
-        for (final p in SharePeriod.values)
-          Expanded(
-            child: _Chip(
-              p.label,
-              _o.period == p,
-              () => _set(_o.copyWith(period: p), reload: true),
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final p in SharePeriod.values)
+            Expanded(
+              child: _Chip(
+                p.label,
+                _o.period == p,
+                () => _set(_o.copyWith(period: p), reload: true),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     ),
   );
 
@@ -193,43 +197,54 @@ class _ShareScreenState extends State<ShareScreen> {
     crossAxisAlignment: WrapCrossAlignment.center,
     spacing: 8,
     children: [
-      const Text('Formato', style: TextStyle(color: GymColors.textoTenue)),
-      const SizedBox(width: 8),
+      const Padding(
+        padding: EdgeInsets.only(right: 4),
+        child: Text('Formato', style: TextStyle(color: GymColors.textoTenue)),
+      ),
       for (final f in ShareFormat.values)
-        _Chip(
-          f.label == 'Cuadrada' ? 'Cuadrada 1:1' : 'Historia 9:16',
-          _o.format == f,
-          () => _set(_o.copyWith(format: f)),
-        ),
+        _Chip(f.label, _o.format == f, () => _set(_o.copyWith(format: f))),
     ],
   );
 
-  Widget _preview(ShareData d) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: GymColors.tarjeta,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 420),
-        child: FittedBox(
-          child: RepaintBoundary(
-            key: _boundary,
-            child: ShareCard(data: d, options: _o, format: _o.format),
+  Widget _preview(ShareData d) {
+    final maxH = (MediaQuery.sizeOf(context).height * 0.6).clamp(200.0, 520.0);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: GymColors.fondo,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: GymColors.tarjeta2),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxH),
+          child: FittedBox(
+            child: RepaintBoundary(
+              key: _boundary,
+              child: ShareCard(data: d, options: _o, format: _o.format),
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _toggles() {
     Widget t(String l, bool v, ShareOptions Function(bool) f) => SwitchListTile(
       title: Text(l, style: const TextStyle(fontWeight: FontWeight.w600)),
       value: v,
       onChanged: (b) => _set(f(b)),
-      activeThumbColor: GymColors.sobreAcento,
-      activeTrackColor: GymColors.acento,
+      thumbColor: WidgetStateProperty.resolveWith(
+        (st) => st.contains(WidgetState.selected)
+            ? GymColors.sobreAcento
+            : GymColors.textoTenue,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (st) => st.contains(WidgetState.selected)
+            ? GymColors.acento
+            : const Color(0xFF3A444F),
+      ),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     );
     return Material(
       color: GymColors.tarjeta,
@@ -334,20 +349,20 @@ class _Chip extends StatelessWidget {
       borderRadius: BorderRadius.circular(24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            alignment: Alignment.center,
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
               color: selected ? GymColors.acento : Colors.transparent,
               borderRadius: BorderRadius.circular(18),
             ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
+            child: Center(
+              widthFactor: 1,
               child: Text(
                 label,
-                maxLines: 1,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 13,

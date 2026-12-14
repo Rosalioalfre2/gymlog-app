@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
+import '../settings/profile_avatar.dart';
 import '../../units.dart';
 import 'share_data.dart';
 
@@ -30,6 +29,8 @@ class ShareCard extends StatelessWidget {
   final ShareFormat format;
 
   bool get _hayRecords => options.records && data.records.isNotEmpty;
+  bool get _hayMusculos => options.musculos && data.musculos.isNotEmpty;
+  bool get _historia => format == ShareFormat.historia;
   bool get _grande => !options.calendario && !_hayRecords;
 
   @override
@@ -53,8 +54,8 @@ class ShareCard extends StatelessWidget {
             _header(nombre, perfil),
             if (options.racha) ...[const SizedBox(height: 12), _stats()],
             const SizedBox(height: 12),
-            Expanded(child: _middle()),
-            if (options.musculos && data.musculos.isNotEmpty) ...[
+            Expanded(child: _grande && _hayMusculos ? _muscles() : _middle()),
+            if (!_grande && _hayMusculos) ...[
               const SizedBox(height: 12),
               _muscles(),
             ],
@@ -95,21 +96,9 @@ class ShareCard extends StatelessWidget {
     );
     if (!perfil) return Align(alignment: Alignment.centerRight, child: periodo);
     final foto = data.fotoPath;
-    final inicial = nombre.isEmpty ? '' : nombre.characters.first.toUpperCase();
     return Row(
       children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundColor: GymColors.acento,
-          foregroundColor: GymColors.sobreAcento,
-          backgroundImage: foto == null ? null : FileImage(File(foto)),
-          child: foto == null && inicial.isNotEmpty
-              ? Text(
-                  inicial,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                )
-              : null,
-        ),
+        ProfileAvatar(name: nombre, photoPath: foto, size: 36),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
@@ -125,9 +114,10 @@ class ShareCard extends StatelessWidget {
 
   Widget _stats() {
     final size = _grande ? 36.0 : 26.0;
+    final pad = _grande ? 14.0 : 8.0;
     Widget cell(String v, String l, {bool accent = false}) => Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: 10, vertical: pad),
         decoration: BoxDecoration(
           color: GymColors.tarjeta2,
           borderRadius: BorderRadius.circular(14),
@@ -168,6 +158,20 @@ class ShareCard extends StatelessWidget {
 
   Widget _middle() {
     final cal = options.calendario;
+    if (_historia) {
+      return Column(
+        children: [
+          if (cal) Expanded(child: Center(child: _calendar())),
+          if (_hayRecords) ...[
+            if (cal) const SizedBox(height: 12),
+            if (cal)
+              _records(columns: 1)
+            else
+              Expanded(child: _records(columns: 1)),
+          ],
+        ],
+      );
+    }
     if (cal && _hayRecords) {
       return Row(
         children: [
@@ -200,7 +204,7 @@ class ShareCard extends StatelessWidget {
       final cell = [
         (c.maxWidth - gap * (cols - 1)) / cols,
         (c.maxHeight - gap * (rows - 1)) / rows,
-        cols == 7 ? 34.0 : 18.0,
+        cols == 7 ? (_historia ? 46.0 : 34.0) : (_historia ? 22.0 : 18.0),
       ].reduce((a, b) => a < b ? a : b).clamp(2.0, 60.0);
       return Semantics(
         label: 'Calendario de calor',
@@ -243,36 +247,64 @@ class ShareCard extends StatelessWidget {
   );
 
   Widget _records({required int columns}) {
-    final items = [
-      for (final r in data.records.take(3))
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              r.ejercicio,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13),
-            ),
-            Text(
-              formatWeight(r.pesoKg, data.unidad),
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: GymColors.acento,
+    final list = data.records.take(3).toList();
+    final titulo = const Text(
+      'Récords',
+      style: TextStyle(fontSize: 12, color: GymColors.textoTenue),
+    );
+    Widget nombre(ShareRecord r) => Text(
+      r.ejercicio,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: 13),
+    );
+    Text peso(ShareRecord r, double size) => Text(
+      formatWeight(r.pesoKg, data.unidad),
+      style: TextStyle(
+        fontSize: size,
+        fontWeight: FontWeight.w800,
+        color: GymColors.acento,
+      ),
+    );
+    if (_historia) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          titulo,
+          const SizedBox(height: 6),
+          for (final r in list)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: GymColors.tarjeta2,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: nombre(r)),
+                  const SizedBox(width: 8),
+                  peso(r, 20),
+                ],
               ),
             ),
-          ],
+        ],
+      );
+    }
+    final items = [
+      for (final r in list)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [nombre(r), peso(r, 20)],
         ),
     ];
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Récords',
-          style: TextStyle(fontSize: 12, color: GymColors.textoTenue),
-        ),
+        titulo,
         const SizedBox(height: 6),
         if (columns == 1)
           for (final i in items)
@@ -294,38 +326,54 @@ class ShareCard extends StatelessWidget {
     final m = data.musculos.take(4).toList();
     if (_grande) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final x in m)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 70,
-                    child: Text(x.grupo, style: const TextStyle(fontSize: 13)),
-                  ),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: x.porcentaje / 100,
-                        minHeight: 8,
-                        color: GymColors.acento,
-                        backgroundColor: GymColors.tarjeta2,
+          const Text(
+            'Músculos más trabajados',
+            style: TextStyle(fontSize: 13, color: GymColors.textoTenue),
+          ),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (final x in m)
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 72,
+                        child: Text(
+                          x.grupo,
+                          style: const TextStyle(fontSize: 14),
+                        ),
                       ),
-                    ),
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(5),
+                          child: LinearProgressIndicator(
+                            value: x.porcentaje / 100,
+                            minHeight: 10,
+                            color: GymColors.acento,
+                            backgroundColor: GymColors.tarjeta2,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 48,
+                        child: Text(
+                          '${x.porcentaje}%',
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: GymColors.acento,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(
-                    width: 44,
-                    child: Text(
-                      '${x.porcentaje}%',
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
+          ),
         ],
       );
     }
