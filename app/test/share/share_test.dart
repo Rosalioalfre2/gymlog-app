@@ -114,7 +114,7 @@ void main() {
       await pump(t, const ShareOptions());
       expect(find.text('Récords'), findsOneWidget);
       expect(find.bySemanticsLabel('Calendario de calor'), findsOneWidget);
-      expect(find.text('264.6 lb'), findsOneWidget); // 120 kg en lb
+      expect(find.text('264.55 lb'), findsOneWidget); // 120 kg en lb
       expect(find.text('—'), findsOneWidget); // ejercicio sin peso
 
       await pump(t, const ShareOptions(calendario: false));

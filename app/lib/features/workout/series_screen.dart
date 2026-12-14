@@ -49,7 +49,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
   final _n = TextEditingController();
   final _reps = TextEditingController();
   final _weight = TextEditingController();
-  String _defaultWeight = '0';
+  String _defaultWeight = ''; // sin historial: el usuario debe indicarlo
 
   WorkoutStore get _store => WorkoutScope.of(context).store;
   bool get _hasWeight => _item!.exercise.kind != ExerciseKind.bodyweight;
@@ -83,7 +83,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
     // Último peso usado en otro entrenamiento, convertido a esta unidad.
     final last = await _store.lastWeighted(item.exercise.id, w.id);
     final lastW = last == null ? null : shownWeight(last, _unit);
-    _defaultWeight = lastW == null ? '0' : numText(lastW);
+    _defaultWeight = lastW == null ? '' : numText(lastW);
     if (!mounted) return;
     setState(() {
       _item = item;
@@ -130,14 +130,47 @@ class _SeriesScreenState extends State<SeriesScreen> {
     if (r.error == ok && mounted) setState(() => r.error = !ok);
   }
 
+  /// Agrega una serie copiando los valores VÁLIDOS de la anterior (o los de
+  /// "Igual para todas" si es la primera). Nunca inventa reps ni peso: si lo
+  /// que se copiaría no es válido, marca esa fila y no guarda nada.
+  bool _addingRow = false; // evita el doble toque en "+ Agregar serie"
+
   Future<void> _addRow() async {
+    if (_addingRow) return;
+    setState(() => _addingRow = true);
+    try {
+      await _addRowUnguarded();
+    } finally {
+      if (mounted) setState(() => _addingRow = false);
+    }
+  }
+
+  Future<void> _addRowUnguarded() async {
     final prev = _rows.isEmpty ? null : _rows.last;
-    final reps = prev == null ? null : parseReps(prev.reps.text);
-    final wText = prev == null ? _defaultWeight : prev.weight.text;
-    final w = !_hasWeight
-        ? null
-        : EnteredWeight(parseWeight(wText, _unit) ?? 0, _unit);
-    final s = await _store.addSet(widget.workoutExerciseId, reps ?? 10, w);
+    final reps = parseReps(prev?.reps.text ?? _reps.text);
+    final EnteredWeight? w;
+    if (!_hasWeight) {
+      w = null;
+    } else if (prev != null) {
+      w = _weightFor(prev);
+    } else {
+      final v = parseWeight(_weight.text, _unit);
+      w = v == null ? null : EnteredWeight(v, _unit);
+    }
+    if (reps == null || (_hasWeight && w == null)) {
+      if (prev != null) setState(() => prev.error = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            prev == null
+                ? 'Revisa repeticiones y peso antes de agregar la serie'
+                : 'Corrige la serie ${_rows.length} antes de agregar otra',
+          ),
+        ),
+      );
+      return;
+    }
+    final s = await _store.addSet(widget.workoutExerciseId, reps, w);
     if (!mounted) return;
     setState(
       () => _rows.add(
@@ -157,6 +190,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final v = (cur + delta).clamp(min, max ?? double.infinity);
     setState(() => c.text = numText(v.toDouble()));
   }
+
+  /// Límites de entrada, con el máximo de peso en la unidad del gimnasio.
+  String get _limitsText =>
+      'series y repeticiones entre 1 y $maxReps, peso mayor que 0 y hasta '
+      '${numText(fromKg(maxWeightKg, _unit).floorToDouble())} ${_unit.name}.';
 
   int? get _nVal {
     final v = int.tryParse(_n.text.trim());
@@ -179,7 +217,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
       );
     } else if (_rows.any((r) => r.error)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Revisa las series marcadas en rojo')),
+        SnackBar(content: Text('Revisa las series en rojo: $_limitsText')),
       );
       return;
     }
@@ -282,8 +320,19 @@ class _SeriesScreenState extends State<SeriesScreen> {
       ),
       const SizedBox(height: 8),
       for (var i = 0; i < _rows.length; i++) _rowTile(i, _rows[i]),
+      if (_rows.any((r) => r.error))
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            'Revisa las series en rojo: $_limitsText',
+            style: const TextStyle(color: Colors.redAccent, fontSize: 14),
+          ),
+        ),
       const SizedBox(height: 12),
-      OutlineAccentButton('+ Agregar serie', onPressed: _addRow),
+      OutlineAccentButton(
+        '+ Agregar serie',
+        onPressed: _addingRow ? null : _addRow,
+      ),
       const SizedBox(height: 16),
       const Text(
         'Tip: usa "Igual para todas" para llenar todas las series con '
@@ -384,8 +433,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final w = parseWeight(_weight.text, _unit);
     final valid = n != null && reps != null && (!_hasWeight || w != null);
     final summary = !valid
-        ? 'Revisa los valores: series y repeticiones entre 1 y $maxReps, '
-              'peso entre 0 y ${maxWeightKg.toInt()} kg.'
+        ? 'Revisa los valores: $_limitsText'
         : 'Se registrarán $n ${n == 1 ? 'serie' : 'series'} de $reps '
               '${reps == 1 ? 'repetición' : 'repeticiones'}'
               '${_hasWeight ? ' con ${numText(w!)} ${_unit.name}' : ''}. '
