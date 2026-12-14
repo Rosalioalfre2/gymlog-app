@@ -99,9 +99,16 @@ String longDay(DateTime d, DateTime now) {
   return dayOf(d) == dayOf(now) ? 'Hoy · $s' : s;
 }
 
+/// Días de calendario de [a] a [b], ignorando hora y cambios de horario
+/// (un día local puede durar 23 o 25 h, así que no sirve `Duration.inDays`).
+int calendarDaysBetween(DateTime a, DateTime b) =>
+    DateTime.utc(b.year, b.month, b.day)
+        .difference(DateTime.utc(a.year, a.month, a.day))
+        .inDays;
+
 /// "Hoy", "Ayer" o "Lun 7".
 String relativeDay(DateTime d, DateTime now) {
-  final diff = dayOf(now).difference(dayOf(d)).inDays;
+  final diff = calendarDaysBetween(d, now);
   if (diff == 0) return 'Hoy';
   if (diff == 1) return 'Ayer';
   final n = _dias[d.weekday - 1];

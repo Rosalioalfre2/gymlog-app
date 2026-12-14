@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../theme.dart';
 import '../../units.dart';
 import '../settings/app_scope.dart';
+import '../workout/sets.dart';
 import 'progress_queries.dart';
 import 'report_logic.dart';
 
@@ -333,7 +334,7 @@ class _Chart extends StatelessWidget {
     final t0 = series.first.$1;
     final spots = [
       for (final (d, v) in series)
-        FlSpot(d.difference(t0).inDays.toDouble(), v),
+        FlSpot(calendarDaysBetween(t0, d).toDouble(), v),
     ];
     final last = spots.last.x;
     String label(double x) {

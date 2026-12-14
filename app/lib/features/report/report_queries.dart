@@ -21,6 +21,7 @@ class ReportData {
 
 // Día local del entreno. `date` lo guarda drift como segundos unix.
 const _day = "strftime('%Y-%m-%d', w.date, 'unixepoch', 'localtime')";
+// Cuenta todo entreno con series, incluso uno en curso (sin finished_at): no filtrar.
 const _joins =
     'FROM workout w '
     'JOIN workout_exercise we ON we.workout_id = w.id '

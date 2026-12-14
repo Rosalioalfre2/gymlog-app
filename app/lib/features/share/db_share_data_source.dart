@@ -25,11 +25,11 @@ class DbShareDataSource implements ShareDataSource {
   Future<ShareData> load(SharePeriod period) async {
     final today = dateOnly(_now());
     final start = switch (period) {
-      SharePeriod.semana => today.subtract(const Duration(days: 6)),
+      SharePeriod.semana => DateTime(today.year, today.month, today.day - 6),
       SharePeriod.mes => DateTime(today.year, today.month),
-      SharePeriod.noventaDias => today.subtract(const Duration(days: 89)),
+      SharePeriod.noventaDias => DateTime(today.year, today.month, today.day - 89),
     };
-    final end = today.add(const Duration(days: 1));
+    final end = DateTime(today.year, today.month, today.day + 1);
     final range = [
       Variable<int>(start.millisecondsSinceEpoch ~/ 1000),
       Variable<int>(end.millisecondsSinceEpoch ~/ 1000),
