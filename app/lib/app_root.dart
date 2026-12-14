@@ -49,15 +49,34 @@ class AppRoot extends StatefulWidget {
 class _AppRootState extends State<AppRoot> {
   Key _key = UniqueKey();
   bool _restoring = false;
+  late WorkoutStore _store;
+
+  WorkoutStore _createStore() => WorkoutStore(
+    appDb,
+    activeGymId: () => widget.prefs.activeGymId,
+    refresh: widget.prefs,
+  );
 
   @override
   void initState() {
     super.initState();
     AppRoot._state = this;
+    _store = _createStore();
+  }
+
+  @override
+  void didUpdateWidget(covariant AppRoot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.prefs != widget.prefs) {
+      final oldStore = _store;
+      _store = _createStore();
+      SchedulerBinding.instance.addPostFrameCallback((_) => oldStore.dispose());
+    }
   }
 
   @override
   void dispose() {
+    _store.dispose();
     if (AppRoot._state == this) AppRoot._state = null;
     super.dispose();
   }
@@ -80,11 +99,14 @@ class _AppRootState extends State<AppRoot> {
       await db.close();
       return;
     }
+    final oldStore = _store;
     setState(() {
       appDb = db;
+      _store = _createStore();
       _key = UniqueKey();
       _restoring = false;
     });
+    SchedulerBinding.instance.addPostFrameCallback((_) => oldStore.dispose());
     if (message != null) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
         rootMessengerKey.currentState
@@ -119,11 +141,7 @@ class _AppRootState extends State<AppRoot> {
         db: appDb,
         prefs: widget.prefs,
         child: WorkoutScope(
-          store: WorkoutStore(
-            appDb,
-            activeGymId: () => widget.prefs.activeGymId,
-            refresh: widget.prefs,
-          ),
+          store: _store,
           pickExercise: (context) => pickExercise(context, appDb),
           child: const GymLogApp(),
         ),

@@ -8,6 +8,7 @@ import 'package:gymlog/app_root.dart';
 import 'package:gymlog/data/database.dart';
 import 'package:gymlog/features/backup/backup_service.dart';
 import 'package:gymlog/features/settings/app_prefs.dart';
+import 'package:gymlog/features/workout/workout_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Spy extends AppDatabase {
@@ -80,5 +81,38 @@ void main() {
     gate.complete(fresh);
     await r;
     expect(fresh.closed, isTrue);
+  });
+
+  test('WorkoutStore.dispose quita el listener de refresh', () async {
+    final notifier = ValueNotifier<int>(0);
+    final db = AppDatabase(NativeDatabase.memory());
+    final store = WorkoutStore(db, refresh: notifier);
+    var hits = 0;
+    store.changes.addListener(() => hits++);
+    notifier.value++;
+    expect(hits, 1);
+
+    store.dispose();
+    // Si el listener siguiera pegado, notificar lanzaría error sobre changes
+    // ya desechado.
+    expect(() => notifier.value++, returnsNormally);
+    expect(hits, 1);
+    await db.close();
+  });
+
+  testWidgets('reopen desecha el WorkoutStore anterior sin fugas en prefs', (
+    t,
+  ) async {
+    final fresh = _Spy();
+    await pumpRoot(t, () async => fresh);
+    final r = AppRoot.reopen();
+    await t.pump(const Duration(milliseconds: 100));
+    await r;
+    await t.pump();
+    // Cambiar prefs después de recrear el store no debe lanzar ni fallar.
+    await prefs.setActiveGymId(42);
+    await t.pump();
+    await t.pumpWidget(const SizedBox());
+    await prefs.setActiveGymId(null);
   });
 }

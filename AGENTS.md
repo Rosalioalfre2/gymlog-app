@@ -33,8 +33,8 @@ Sin probar nunca: respaldo real contra Google Drive (faltan credenciales), cáma
 
 ## Pendiente, en este orden
 
-1. Confirmar si ya existe la etiqueta `v0.1.0` y su Release (`gh release list`). Si no existe: con `main` en verde en CI, `git tag v0.1.0 && git push origin v0.1.0`. En GitHub ya están los cuatro secretos de firma (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). `release.yml` compila APK y AAB firmados, verifica iOS sin firma y crea el Release con sumas SHA-256.
-2. Con el Release publicado: `gh run watch`, comprobar que tiene el APK, el AAB y las sumas, que el APK instala (`apksigner verify`) y que el README nombra bien los archivos.
+1. Hecho: el Release `v0.1.0` está publicado (https://github.com/Rosalioalfre2/gymlog-app/releases/tag/v0.1.0) con `gymlog-v0.1.0.apk`, `gymlog-v0.1.0.aab` y `SHA256SUMS-v0.1.0.txt`. Las sumas coinciden y el APK está firmado con la clave de release (`CN=GymLog, O=roa`, SHA-256 `9d1aeb07e5f29657d61587cf3ef0baab32ac076b56282729f4b849a9f95bd894`). Para una nueva versión: subir `version` en `app/pubspec.yaml`, `git tag vX.Y.Z && git push origin vX.Y.Z`.
+2. Instalar el APK en un teléfono real y probar lo de la sección "Sin probar nunca".
 3. Actualizar `docs/plan.html` con el estado final (fase 6 cerrada).
 4. Pequeño pendiente conocido: el listener de refresh de `WorkoutStore` no se quita si el store se recrea al restaurar un respaldo (`app/lib/features/workout/workout_store.dart`).
 

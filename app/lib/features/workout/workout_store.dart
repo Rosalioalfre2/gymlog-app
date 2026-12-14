@@ -31,14 +31,29 @@ class WorkoutStore {
   /// [activeGymId]: gimnasio elegido en Ajustes (null = ninguno). [refresh]:
   /// fuente externa (p. ej. las preferencias) cuyo cambio recarga las pantallas.
   WorkoutStore(this.db, {this.activeGymId, Listenable? refresh})
-    : gyms = GymRepository(db),
+    : _refresh = refresh,
+      gyms = GymRepository(db),
       workouts = WorkoutRepository(db),
       sets = SetRepository(db),
       profile = ProfileRepository(db) {
-    refresh?.addListener(() => changes.value++);
+    _refresh?.addListener(_onRefresh);
   }
 
+  final Listenable? _refresh;
   final int? Function()? activeGymId;
+  bool _disposed = false;
+
+  void _onRefresh() {
+    if (!_disposed) changes.value++;
+  }
+
+  /// Quita el listener de [refresh] y libera [changes].
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _refresh?.removeListener(_onRefresh);
+    changes.dispose();
+  }
 
   final AppDatabase db;
   final GymRepository gyms;
