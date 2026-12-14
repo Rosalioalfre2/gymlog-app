@@ -76,8 +76,8 @@ class _GymsScreenState extends State<GymsScreen> {
         title: Text('¿Borrar "${entry.gym.name}"?'),
         content: Text(
           entry.workouts > 0
-              ? 'Tiene ${entry.workouts} entrenamiento(s). Pasarán a "${target.gym.name}"; '
-                    'tus pesos no cambian.'
+              ? 'Tiene ${entry.workouts} entrenamiento(s). Pasarán a "${target.gym.name}". '
+                    'Tus registros se conservan y se muestran convertidos a la unidad que uses.'
               : 'Esta acción no se puede deshacer.',
         ),
         actions: [
@@ -310,7 +310,7 @@ class _GymDialogState extends State<_GymDialog> {
             const Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
-                'Tus pesos guardados no cambian; solo se muestran en la nueva unidad.',
+                'Tus registros se conservan y se muestran convertidos a la unidad que uses.',
                 style: TextStyle(color: GymColors.textoTenue, fontSize: 12),
               ),
             ),

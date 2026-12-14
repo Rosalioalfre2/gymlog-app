@@ -52,7 +52,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
             ),
           ),
         );
-    if (picked != null && mounted) Navigator.of(context).pop(picked);
+    if (!mounted) return;
+    if (picked != null) {
+      Navigator.of(context).pop(picked);
+    } else {
+      _load(); // el detalle pudo editar o borrar el ejercicio
+    }
   }
 
   Future<void> _create() async {
@@ -62,6 +67,76 @@ class _CatalogScreenState extends State<CatalogScreen> {
     if (created == true) _load();
   }
 
+  void _filters() => showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: GymColors.tarjeta,
+    builder: (_) => StatefulBuilder(
+      builder: (context, setSheet) {
+        void set(VoidCallback f) {
+          setState(f);
+          setSheet(() {});
+        }
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SheetLabel('Tipo'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    OptionChip(
+                      'Todos',
+                      _kind == null,
+                      () => set(() => _kind = null),
+                    ),
+                    for (final k in ExerciseKind.values)
+                      OptionChip(
+                        k == ExerciseKind.freeWeight
+                            ? 'Mancuerna/barra'
+                            : kindLabels[k]!,
+                        _kind == k,
+                        () => set(() => _kind = k),
+                      ),
+                  ],
+                ),
+                const _SheetLabel('Músculo'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final g in muscleGroups)
+                      OptionChip(
+                        g,
+                        _group == g,
+                        () => set(() => _group = _group == g ? null : g),
+                        outlined: true,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => set(() {
+                      _kind = null;
+                      _group = null;
+                    }),
+                    child: const Text('Limpiar filtros'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final shown = filterExercises(
@@ -70,77 +145,82 @@ class _CatalogScreenState extends State<CatalogScreen> {
       kind: _kind,
       group: _group,
     );
+    final active = (_kind != null ? 1 : 0) + (_group != null ? 1 : 0);
     return Scaffold(
-      appBar: widget.selecting
-          ? AppBar(
-              backgroundColor: GymColors.fondo,
-              title: const Text('Elegir ejercicio'),
-            )
-          : null,
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.fromLTRB(24, 8, 16, 0),
+              child: Row(
                 children: [
-                  if (!widget.selecting)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 16),
-                      child: Text(
-                        'Catálogo',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                        ),
+                  if (widget.selecting)
+                    IconButton(
+                      tooltip: 'Volver',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
                       ),
+                      icon: const Icon(
+                        Icons.arrow_back,
+                        color: GymColors.texto,
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
                     ),
-                  TextField(
-                    onChanged: (v) => setState(() => _query = v),
-                    decoration: InputDecoration(
-                      hintText: 'Buscar ejercicio o máquina',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: GymColors.tarjeta,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
+                  Expanded(
+                    child: Text(
+                      widget.selecting ? 'Elegir ejercicio' : 'Catálogo',
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      OptionChip(
-                        'Todos',
-                        _kind == null,
-                        () => setState(() => _kind = null),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      onChanged: (v) => setState(() => _query = v),
+                      decoration: InputDecoration(
+                        hintText: 'Buscar ejercicio, músculo o máquina',
+                        prefixIcon: const Icon(Icons.search),
+                        filled: true,
+                        fillColor: GymColors.tarjeta,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
-                      for (final k in ExerciseKind.values)
-                        OptionChip(
-                          k == ExerciseKind.freeWeight
-                              ? 'Mancuerna/barra'
-                              : kindLabels[k]!,
-                          _kind == k,
-                          () => setState(() => _kind = k),
-                        ),
-                    ],
+                    ),
                   ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      for (final g in muscleGroups)
-                        OptionChip(
-                          g,
-                          _group == g,
-                          () => setState(() => _group = _group == g ? null : g),
-                          outlined: true,
-                        ),
-                    ],
+                  IconButton(
+                    tooltip: active == 0
+                        ? 'Filtros'
+                        : 'Filtros ($active activos)',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: Badge(
+                      isLabelVisible: active > 0,
+                      label: Text('$active'),
+                      child: const Icon(Icons.tune, color: GymColors.texto),
+                    ),
+                    onPressed: _filters,
+                  ),
+                  IconButton(
+                    tooltip: 'Crear ejercicio propio',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: const Icon(Icons.add, color: GymColors.acento),
+                    onPressed: _create,
                   ),
                 ],
               ),
@@ -156,36 +236,37 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       itemCount: shown.length,
-                      itemBuilder: (_, i) =>
-                          ExerciseTile(shown[i], onTap: () => _open(shown[i])),
+                      itemBuilder: (_, i) => ExerciseTile(
+                        shown[i],
+                        onTap: () => _open(shown[i]),
+                        onAdd: widget.selecting
+                            ? () => Navigator.of(context).pop(shown[i])
+                            : null,
+                      ),
                     ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: OutlinedButton(
-                  onPressed: _create,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: GymColors.acento,
-                    side: const BorderSide(color: GymColors.acento, width: 1.5),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: const Text(
-                    '+ Crear ejercicio propio',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+class _SheetLabel extends StatelessWidget {
+  const _SheetLabel(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 4),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: GymColors.textoTenue,
+      ),
+    ),
+  );
 }
 
 /// Cuadro de 68x68: foto propia si existe, si no el icono del grupo muscular.
@@ -223,13 +304,21 @@ class ExerciseThumb extends StatelessWidget {
 }
 
 class ExerciseTile extends StatelessWidget {
-  const ExerciseTile(this.exercise, {super.key, required this.onTap});
+  const ExerciseTile(
+    this.exercise, {
+    super.key,
+    required this.onTap,
+    this.onAdd,
+  });
   final Exercise exercise;
   final VoidCallback onTap;
 
+  /// Solo en modo selección: agrega el ejercicio sin abrir el detalle.
+  final VoidCallback? onAdd;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.only(bottom: 4),
     child: Material(
       color: GymColors.tarjeta,
       borderRadius: BorderRadius.circular(16),
@@ -237,7 +326,7 @@ class ExerciseTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(6),
           child: Row(
             children: [
               ExcludeSemantics(child: ExerciseThumb(exercise)),
@@ -258,7 +347,7 @@ class ExerciseTile extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       exercise.subtitle,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12,
@@ -268,6 +357,16 @@ class ExerciseTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onAdd != null)
+                IconButton(
+                  tooltip: 'Agregar ${exercise.name}',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  icon: const Icon(Icons.add_circle, color: GymColors.acento),
+                  onPressed: onAdd,
+                ),
             ],
           ),
         ),
