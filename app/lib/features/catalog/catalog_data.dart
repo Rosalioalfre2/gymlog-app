@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../data/database.dart';
 import '../../units.dart';
+import '../workout/sets.dart' show daysBetween;
 
 const catalogAsset = 'assets/catalog/exercises.json';
 
@@ -112,17 +113,19 @@ Future<List<Map<String, dynamic>>> _readAsset(AssetBundle bundle) async =>
 /// Carga el catálogo empaquetado una sola vez: si ya hay filas
 /// source='catalog' no hace nada. La transacción evita cargas a medias.
 Future<void> ensureCatalogLoaded(AppDatabase db, {AssetBundle? bundle}) async {
-  final count = db.exercises.id.count();
-  final existing =
-      await (db.selectOnly(db.exercises)
-            ..addColumns([count])
-            ..where(db.exercises.source.equalsValue(ExerciseSource.catalog)))
-          .map((r) => r.read(count))
-          .getSingle();
-  if (existing != 0) return;
   final items = await _readAsset(bundle ?? rootBundle);
-  await db.transaction(
-    () => db.batch(
+  // El conteo va dentro de la transacción: drift serializa las transacciones,
+  // así que dos cargas simultáneas no pueden insertar dos veces.
+  await db.transaction(() async {
+    final count = db.exercises.id.count();
+    final existing =
+        await (db.selectOnly(db.exercises)
+              ..addColumns([count])
+              ..where(db.exercises.source.equalsValue(ExerciseSource.catalog)))
+            .map((r) => r.read(count))
+            .getSingle();
+    if (existing != 0) return;
+    await db.batch(
       (b) => b.insertAll(db.exercises, [
         for (final e in items)
           ExercisesCompanion.insert(
@@ -134,8 +137,8 @@ Future<void> ensureCatalogLoaded(AppDatabase db, {AssetBundle? bundle}) async {
             source: ExerciseSource.catalog,
           ),
       ]),
-    ),
-  );
+    );
+  });
 }
 
 Future<Map<String, List<String>>>? _instructions;
@@ -190,7 +193,7 @@ Future<({String cuando, String resumen})?> lastRecord(
       ? '${sets.length} × ${sets.first.reps}'
             '${sets.first.weightKg == null ? '' : ' · ${formatWeight(sets.first.weightKg, unit)}'}'
       : '${sets.length} series · ${sets.map((s) => s.reps).reduce((a, b) => a > b ? a : b)} reps máx.';
-  final days = (now ?? DateTime.now()).difference(last.$2).inDays;
+  final days = daysBetween(last.$2, now ?? DateTime.now());
   final when = days <= 0
       ? 'hoy'
       : days == 1

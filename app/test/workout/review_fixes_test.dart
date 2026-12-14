@@ -139,6 +139,8 @@ void main() {
     final we = await store.addExercise(cur, ex);
     await store.addSet(we, 10, const EnteredWeight(20, WeightUnit.kg));
     await pumpApp(tester, store);
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pump();
     final expected = today.weekday == 1 ? 1 : 2;
     expect(
       find.text(

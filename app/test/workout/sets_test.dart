@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gymlog/dates.dart';
+
 import 'package:gymlog/data/database.dart';
 import 'package:gymlog/features/workout/sets.dart';
 import 'package:gymlog/units.dart';
@@ -98,15 +98,15 @@ void main() {
       (DateTime(2026, 3, 28), DateTime(2026, 3, 30)),
       (DateTime(2026, 11, 1), DateTime(2026, 11, 3)),
     ]) {
-      expect(calendarDaysBetween(a, b), 2);
+      expect(daysBetween(a, b), 2);
       expect(relativeDay(a, b), isNot('Ayer'));
     }
     expect(
-      calendarDaysBetween(DateTime(2026, 12, 7, 23), DateTime(2026, 12, 13, 1)),
+      daysBetween(DateTime(2026, 12, 7, 23), DateTime(2026, 12, 13, 1)),
       6,
     );
     expect(
-      calendarDaysBetween(DateTime(2026, 12, 13), DateTime(2026, 12, 7)),
+      daysBetween(DateTime(2026, 12, 13), DateTime(2026, 12, 7)),
       -6,
     );
   });

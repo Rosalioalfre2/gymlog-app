@@ -83,27 +83,35 @@ class _CreateExerciseScreenState extends State<CreateExerciseScreen> {
 
   Future<void> _save() async {
     if (_saving) return;
-    final repo = ExerciseRepository(widget.db);
-    final existing = (await repo.search('')).map((e) => e.name);
-    final error = validateExerciseName(_name.text, existing);
-    if (error != null) {
-      setState(() => _error = error);
-      return;
-    }
     setState(() => _saving = true);
-    final image = _photo == null
-        ? null
-        : await (widget.savePhoto ?? copyPhotoToDocuments)(_photo!);
-    await repo.add(
-      ExercisesCompanion.insert(
-        name: _name.text.trim(),
-        kind: _kind,
-        primaryMuscles: Value(_groups.join(',')),
-        image: Value(image),
-        source: ExerciseSource.custom,
-      ),
-    );
-    if (mounted) Navigator.of(context).pop(true);
+    try {
+      final repo = ExerciseRepository(widget.db);
+      final existing = (await repo.search('')).map((e) => e.name);
+      final error = validateExerciseName(_name.text, existing);
+      if (error != null) {
+        setState(() {
+          _error = error;
+          _saving = false;
+        });
+        return;
+      }
+      final image = _photo == null
+          ? null
+          : await (widget.savePhoto ?? copyPhotoToDocuments)(_photo!);
+      await repo.add(
+        ExercisesCompanion.insert(
+          name: _name.text.trim(),
+          kind: _kind,
+          primaryMuscles: Value(_groups.join(',')),
+          image: Value(image),
+          source: ExerciseSource.custom,
+        ),
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) setState(() => _saving = false);
+      rethrow;
+    }
   }
 
   @override

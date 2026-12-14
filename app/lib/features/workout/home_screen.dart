@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../dates.dart';
+
 import '../../data/database.dart';
 import '../../theme.dart';
 import 'sets.dart';
@@ -64,7 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final days = List.filled(7, 0);
     final weekWorkouts = await s.since(monday);
     for (final w in weekWorkouts) {
-      final i = calendarDaysBetween(monday, w.date);
+      final i = daysBetween(monday, w.date);
       if (i >= 0 && i < 7) days[i] += (await s.summary(w)).sets;
     }
     return _HomeData(
