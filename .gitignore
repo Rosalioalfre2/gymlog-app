@@ -6,3 +6,4 @@ GoogleService-Info.plist
 .env
 build/
 .dart_tool/
+tools/figures/out/
