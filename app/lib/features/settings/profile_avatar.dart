@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
 
 /// Foto del perfil o, sin foto, la inicial del nombre sobre el acento.
@@ -18,16 +19,17 @@ class ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final path = photoPath;
     final hasPhoto = path != null && File(path).existsSync();
     final noName = name.trim().isEmpty;
     final initial = noName ? '' : name.trim().characters.first.toUpperCase();
     return Semantics(
       label: hasPhoto
-          ? 'Foto de perfil'
+          ? l10n.profilePhotoSemantic
           : noName
-          ? 'Perfil sin nombre'
-          : 'Inicial del perfil: $initial',
+          ? l10n.profileNoNameSemantic
+          : l10n.profileInitialSemantic(initial),
       excludeSemantics: true,
       child: Container(
         width: size,

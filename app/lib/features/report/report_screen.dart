@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/database.dart';
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
+import '../../units.dart';
+import '../catalog/cardio_activities.dart';
+import '../catalog/catalog_data.dart' show muscleGroupLabel;
 import '../settings/app_scope.dart';
+import '../workout/sets.dart' show relativeDay;
 import 'heat_calendar.dart';
 import 'report_logic.dart';
 import 'report_queries.dart';
@@ -47,12 +53,13 @@ class _ReportScreenState extends State<ReportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final d = _data;
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Reporte',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          l10n.reportTitle,
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           Padding(
@@ -60,7 +67,7 @@ class _ReportScreenState extends State<ReportScreen> {
             child: OutlinedButton.icon(
               onPressed: () => context.push('/compartir'),
               icon: const Icon(Icons.ios_share, size: 20),
-              label: const Text('Compartir'),
+              label: Text(l10n.shareAction),
               style: OutlinedButton.styleFrom(
                 foregroundColor: GymColors.acento,
                 side: const BorderSide(color: GymColors.acento, width: 1.5),
@@ -83,14 +90,11 @@ class _ReportScreenState extends State<ReportScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _Stat('${d.workouts}', 'Entrenos', accent: true),
+                      _Stat('${d.workouts}', l10n.statWorkouts, accent: true),
                       const SizedBox(width: 10),
-                      _Stat(
-                        d.streak == 1 ? '1 día' : '${d.streak} días',
-                        'Racha actual',
-                      ),
+                      _Stat(l10n.dayCount(d.streak), l10n.statCurrentStreak),
                       const SizedBox(width: 10),
-                      _Stat('${d.totalSets}', 'Series'),
+                      _Stat('${d.totalSets}', l10n.statSets),
                     ],
                   ),
                 ),
@@ -98,25 +102,43 @@ class _ReportScreenState extends State<ReportScreen> {
                 HeatCalendar(
                   month: _month,
                   setsByDay: d.setsByDay,
+                  activityDays: d.activityDays,
                   today: _today,
                   onPrev: () => _go(-1),
                   onNext: canGoNext(_month, _today) ? () => _go(1) : null,
                 ),
                 const SizedBox(height: 24),
-                const Text(
-                  'Músculos más trabajados',
-                  style: TextStyle(
+                Text(
+                  l10n.mostWorkedMuscles,
+                  style: const TextStyle(
                     color: GymColors.textoTenue,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 12),
                 if (d.muscles.isEmpty)
-                  const Text(
-                    'Sin series este mes. Registra un entrenamiento para verlo aquí.',
-                    style: TextStyle(color: GymColors.textoTenue),
+                  Text(
+                    l10n.noSetsThisMonth,
+                    style: const TextStyle(color: GymColors.textoTenue),
                   ),
                 for (final m in d.muscles) _MuscleBar(m),
+                if (d.activities.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    l10n.cardioHistoryTitle,
+                    style: const TextStyle(
+                      color: GymColors.textoTenue,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  for (final a in d.activities)
+                    _CardioLogTile(
+                      a,
+                      today: _today,
+                      unit: AppScope.of(context).prefs.preferredUnit,
+                    ),
+                ],
               ],
             ),
     );
@@ -163,14 +185,17 @@ class _MuscleBar extends StatelessWidget {
   const _MuscleBar(this.m);
   final MuscleShare m;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Semantics(
-      label: '${m.name}: ${m.percent} por ciento de las series',
-      excludeSemantics: true,
-      child: Row(
-        children: [
-          SizedBox(width: 76, child: Text(m.name)),
+  Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
+    final label = muscleGroupLabel(m.name, lang: langOf(context));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Semantics(
+        label: l10n.musclePercentSemantic(label, m.percent),
+        excludeSemantics: true,
+        child: Row(
+          children: [
+            SizedBox(width: 76, child: Text(label)),
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
@@ -194,4 +219,60 @@ class _MuscleBar extends StatelessWidget {
       ),
     ),
   );
+  }
+}
+
+class _CardioLogTile extends StatelessWidget {
+  const _CardioLogTile(this.log, {required this.today, required this.unit});
+  final ActivityLog log;
+  final DateTime today;
+  final WeightUnit unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = langOf(context);
+    final name = cardioActivityName(log.activityId, lang: lang);
+    final summary = formatActivitySummary(log, unit: unit, lang: lang);
+    final dayLabel = relativeDay(log.day, today, lang: lang);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: GymColors.tarjeta,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            cardioActivityById(log.activityId)?.icon ?? Icons.directions_run,
+            color: GymColors.acento,
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$name · $dayLabel',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  summary,
+                  style: const TextStyle(
+                    color: GymColors.textoTenue,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

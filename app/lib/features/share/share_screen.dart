@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
 import 'share_card.dart';
 import 'share_data.dart';
@@ -63,12 +64,13 @@ class _ShareScreenState extends State<ShareScreen> {
   }
 
   Future<void> _run(Future<String?> Function() action) async {
+    final l10n = l10nOf(context);
     setState(() => _busy = true);
     String? msg;
     try {
       msg = await action();
     } catch (_) {
-      msg = 'No se pudo completar la acción.';
+      msg = l10n.actionFailed;
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -81,33 +83,45 @@ class _ShareScreenState extends State<ShareScreen> {
     _boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary,
   );
 
+  String _periodLabel(SharePeriod p, AppLocalizations l10n) => switch (p) {
+    SharePeriod.semana => l10n.periodThisWeek,
+    SharePeriod.mes => l10n.periodThisMonth,
+    SharePeriod.noventaDias => l10n.periodLast90Days,
+  };
+
+  String _formatLabel(ShareFormat f, AppLocalizations l10n) => switch (f) {
+    ShareFormat.cuadrada => l10n.formatSquare,
+    ShareFormat.historia => l10n.formatStory,
+  };
+
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final d = _data;
     final vacio = d != null && d.vacio;
     final listo = d != null && !vacio && !_busy;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: GymColors.fondo,
-        title: const Text(
-          'Compartir progreso',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          l10n.shareProgress,
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          const Text(
-            'Se genera una imagen en tu teléfono. No se sube nada a ningún servidor.',
-            style: TextStyle(color: GymColors.textoTenue),
+          Text(
+            l10n.shareLocalNotice,
+            style: const TextStyle(color: GymColors.textoTenue),
           ),
           const SizedBox(height: 16),
-          _periodos(),
+          _periodos(l10n),
           const SizedBox(height: 20),
           if (_error)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: Text('No se pudieron cargar tus datos.')),
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(child: Text(l10n.shareLoadError)),
             )
           else if (d == null)
             const Padding(
@@ -115,28 +129,28 @@ class _ShareScreenState extends State<ShareScreen> {
               child: Center(child: CircularProgressIndicator()),
             )
           else if (vacio)
-            _vacio()
+            _vacio(l10n)
           else ...[
-            _formato(),
+            _formato(l10n),
             const SizedBox(height: 20),
             _preview(d),
             const SizedBox(height: 24),
-            const Text(
-              'Qué incluir',
-              style: TextStyle(color: GymColors.textoTenue),
+            Text(
+              l10n.shareWhatToInclude,
+              style: const TextStyle(color: GymColors.textoTenue),
             ),
             const SizedBox(height: 8),
-            _toggles(),
+            _toggles(l10n),
             const SizedBox(height: 12),
-            const Text(
-              'Tu peso corporal y notas nunca se incluyen.',
-              style: TextStyle(color: GymColors.textoTenue),
+            Text(
+              l10n.sharePrivacyNotice,
+              style: const TextStyle(color: GymColors.textoTenue),
             ),
           ],
           const SizedBox(height: 16),
           if (vacio)
             _boton(
-              'Registrar entrenamiento',
+              l10n.logWorkout,
               true,
               () => context.push('/entreno/nuevo'),
               icon: Icons.add,
@@ -144,7 +158,7 @@ class _ShareScreenState extends State<ShareScreen> {
           if (d != null) ...[
             if (!vacio)
               _boton(
-                'Compartir',
+                l10n.shareAction,
                 listo,
                 () => _run(() async {
                   await sharePng(await _png());
@@ -154,12 +168,12 @@ class _ShareScreenState extends State<ShareScreen> {
               ),
             const SizedBox(height: 12),
             _boton(
-              'Guardar imagen',
+              l10n.saveImage,
               listo,
               () => _run(
                 () async => await savePng(await _png())
-                    ? 'Imagen guardada en tu galería.'
-                    : 'Sin permiso para guardar la imagen.',
+                    ? l10n.imageSaved
+                    : l10n.imageSaveNoPermission,
               ),
               icon: Icons.download,
               outlined: true,
@@ -170,7 +184,7 @@ class _ShareScreenState extends State<ShareScreen> {
     );
   }
 
-  Widget _periodos() => Container(
+  Widget _periodos(AppLocalizations l10n) => Container(
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
       color: GymColors.tarjeta,
@@ -183,7 +197,7 @@ class _ShareScreenState extends State<ShareScreen> {
           for (final p in SharePeriod.values)
             Expanded(
               child: _Chip(
-                p.label,
+                _periodLabel(p, l10n),
                 _o.period == p,
                 () => _set(_o.copyWith(period: p), reload: true),
               ),
@@ -193,16 +207,23 @@ class _ShareScreenState extends State<ShareScreen> {
     ),
   );
 
-  Widget _formato() => Wrap(
+  Widget _formato(AppLocalizations l10n) => Wrap(
     crossAxisAlignment: WrapCrossAlignment.center,
     spacing: 8,
     children: [
-      const Padding(
-        padding: EdgeInsets.only(right: 4),
-        child: Text('Formato', style: TextStyle(color: GymColors.textoTenue)),
+      Padding(
+        padding: const EdgeInsets.only(right: 4),
+        child: Text(
+          l10n.formatLabel,
+          style: const TextStyle(color: GymColors.textoTenue),
+        ),
       ),
       for (final f in ShareFormat.values)
-        _Chip(f.label, _o.format == f, () => _set(_o.copyWith(format: f))),
+        _Chip(
+          _formatLabel(f, l10n),
+          _o.format == f,
+          () => _set(_o.copyWith(format: f)),
+        ),
     ],
   );
 
@@ -229,7 +250,7 @@ class _ShareScreenState extends State<ShareScreen> {
     );
   }
 
-  Widget _toggles() {
+  Widget _toggles(AppLocalizations l10n) {
     Widget t(String l, bool v, ShareOptions Function(bool) f) => SwitchListTile(
       title: Text(l, style: const TextStyle(fontWeight: FontWeight.w600)),
       value: v,
@@ -253,47 +274,47 @@ class _ShareScreenState extends State<ShareScreen> {
       child: Column(
         children: [
           t(
-            'Calendario de calor',
+            l10n.toggleHeatCalendar,
             _o.calendario,
             (b) => _o.copyWith(calendario: b),
           ),
-          t('Racha y entrenos', _o.racha, (b) => _o.copyWith(racha: b)),
           t(
-            'Peso máximo por ejercicio',
+            l10n.toggleStreakAndWorkouts,
+            _o.racha,
+            (b) => _o.copyWith(racha: b),
+          ),
+          t(
+            l10n.toggleMaxWeight,
             _o.records,
             (b) => _o.copyWith(records: b),
           ),
           t(
-            'Músculos más trabajados',
+            l10n.toggleMostWorkedMuscles,
             _o.musculos,
             (b) => _o.copyWith(musculos: b),
           ),
-          t('Mi nombre y foto', _o.perfil, (b) => _o.copyWith(perfil: b)),
-          t(
-            'Nombre del gimnasio',
-            _o.gimnasio,
-            (b) => _o.copyWith(gimnasio: b),
-          ),
+          t(l10n.toggleProfile, _o.perfil, (b) => _o.copyWith(perfil: b)),
+          t(l10n.toggleGymName, _o.gimnasio, (b) => _o.copyWith(gimnasio: b)),
         ],
       ),
     );
   }
 
-  Widget _vacio() => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 48),
+  Widget _vacio(AppLocalizations l10n) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 48),
     child: Column(
       children: [
-        Icon(Icons.grid_view_rounded, size: 72, color: GymColors.tarjeta2),
-        SizedBox(height: 24),
+        const Icon(Icons.grid_view_rounded, size: 72, color: GymColors.tarjeta2),
+        const SizedBox(height: 24),
         Text(
-          'Aún no hay nada que compartir',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          l10n.shareEmptyTitle,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
-        SizedBox(height: 8),
+        const SizedBox(height: 8),
         Text(
-          'Registra un entrenamiento en este periodo y aquí aparecerá tu progreso.',
+          l10n.shareEmptyBody,
           textAlign: TextAlign.center,
-          style: TextStyle(color: GymColors.textoTenue),
+          style: const TextStyle(color: GymColors.textoTenue),
         ),
       ],
     ),

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
 import 'backup_service.dart';
 import 'drive_gateway.dart';
@@ -11,11 +12,20 @@ const _meses = [
   'jul', 'ago', 'sep', 'oct', 'nov', 'dic', //
 ];
 
-/// "10 dic 2026, 8:42 pm"
-String formatBackupDate(DateTime d) {
+const _mesesEn = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
+];
+
+/// "10 dic 2026, 8:42 pm" / "Dec 10, 2026, 8:42 pm"
+String formatBackupDate(DateTime d, {String lang = 'es'}) {
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
   final m = d.minute.toString().padLeft(2, '0');
-  return '${d.day} ${_meses[d.month - 1]} ${d.year}, $h:$m ${d.hour < 12 ? 'am' : 'pm'}';
+  final ampm = d.hour < 12 ? 'am' : 'pm';
+  if (lang == 'en') {
+    return '${_mesesEn[d.month - 1]} ${d.day}, ${d.year}, $h:$m $ampm';
+  }
+  return '${d.day} ${_meses[d.month - 1]} ${d.year}, $h:$m $ampm';
 }
 
 String formatSize(int bytes) => bytes < 1024 * 1024
@@ -58,19 +68,21 @@ class _BackupCardState extends State<BackupCard> {
     if (mounted) setState(() => _last = d);
   }
 
-  String _describe(Object e, String action) => switch (e) {
-    DriveNotConfigured() => 'Falta configurar Google Drive',
-    DriveAuthCancelled() => 'Inicio de sesión cancelado',
-    BackupException() => e.message,
-    SocketException() => 'Sin conexión. Revisa tu internet e intenta de nuevo.',
-    _ => 'No se pudo $action. Intenta de nuevo.',
-  };
+  String _describe(AppLocalizations l10n, Object e, String action) =>
+      switch (e) {
+        DriveNotConfigured() => l10n.backupErrNotConfigured,
+        DriveAuthCancelled() => l10n.backupErrAuthCancelled,
+        BackupException() => e.message,
+        SocketException() => l10n.backupErrNoInternet,
+        _ => l10n.backupErrAction(action),
+      };
 
   Future<void> _run(
     String busy,
     String action,
     Future<String> Function() job,
   ) async {
+    final l10n = l10nOf(context);
     setState(() {
       _busy = busy;
       _message = null;
@@ -85,7 +97,7 @@ class _BackupCardState extends State<BackupCard> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _message = _describe(e, action);
+        _message = _describe(l10n, e, action);
         _isError = true;
       });
     } finally {
@@ -93,21 +105,26 @@ class _BackupCardState extends State<BackupCard> {
     }
   }
 
-  Future<void> _backup() => _run('Subiendo respaldo…', 'respaldar', () async {
-    final zip = await widget.service.createBackup();
-    try {
-      await widget.gateway.upload(zip);
-    } finally {
-      if (await zip.exists()) await zip.delete();
-    }
-    await widget.service.markBackedUp();
-    await _loadLast();
-    return 'Respaldo completado';
-  });
+  Future<void> _backup() {
+    final l10n = l10nOf(context);
+    return _run(l10n.backupUploading, l10n.backupActionBackup, () async {
+      final zip = await widget.service.createBackup();
+      try {
+        await widget.gateway.upload(zip);
+      } finally {
+        if (await zip.exists()) await zip.delete();
+      }
+      await widget.service.markBackedUp();
+      await _loadLast();
+      return l10n.backupDone;
+    });
+  }
 
   Future<void> _pickRestore() async {
+    final l10n = l10nOf(context);
+    final lang = langOf(context);
     setState(() {
-      _busy = 'Buscando respaldos…';
+      _busy = l10n.backupSearching;
       _message = null;
     });
     final List<DriveBackup> list;
@@ -117,7 +134,7 @@ class _BackupCardState extends State<BackupCard> {
       if (!mounted) return;
       setState(() {
         _busy = null;
-        _message = _describe(e, 'buscar respaldos');
+        _message = _describe(l10n, e, l10n.backupActionSearch);
         _isError = true;
       });
       return;
@@ -126,7 +143,7 @@ class _BackupCardState extends State<BackupCard> {
     setState(() {
       _busy = null;
       if (list.isEmpty) {
-        _message = 'No hay respaldos en tu Drive.';
+        _message = l10n.backupNoneInDrive;
         _isError = false;
       }
     });
@@ -138,17 +155,20 @@ class _BackupCardState extends State<BackupCard> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
+            Padding(
+              padding: const EdgeInsets.all(16),
               child: Text(
-                'Elige un respaldo',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                l10n.backupChooseTitle,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             for (final b in list)
               ListTile(
                 minTileHeight: 56,
-                title: Text(formatBackupDate(b.modified.toLocal())),
+                title: Text(formatBackupDate(b.modified.toLocal(), lang: lang)),
                 subtitle: Text(formatSize(b.size)),
                 onTap: () => Navigator.pop(context, b),
               ),
@@ -157,28 +177,30 @@ class _BackupCardState extends State<BackupCard> {
       ),
     );
     if (chosen == null || !mounted) return;
+    final formattedDate = formatBackupDate(
+      chosen.modified.toLocal(),
+      lang: lang,
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: GymColors.tarjeta2,
-        title: const Text('¿Restaurar este respaldo?'),
-        content: Text(
-          'Se reemplazarán todos los datos actuales de GymLog por los del respaldo del ${formatBackupDate(chosen.modified.toLocal())}. Esta acción no se puede deshacer.',
-        ),
+        title: Text(l10n.backupRestoreDialogTitle),
+        content: Text(l10n.backupRestoreDialogBody(formattedDate)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: Text(l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Restaurar'),
+            child: Text(l10n.restore),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
-    await _run('Restaurando…', 'restaurar', () async {
+    await _run(l10n.restoring, l10n.backupActionRestore, () async {
       final zip = await widget.gateway.download(chosen, widget.service.workDir);
       try {
         await widget.service.restoreBackup(zip);
@@ -186,21 +208,23 @@ class _BackupCardState extends State<BackupCard> {
         if (await zip.exists()) await zip.delete();
       }
       widget.onRestored?.call();
-      return 'Datos restaurados';
+      return l10n.backupRestored;
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
+    final lang = langOf(context);
     final busy = _busy != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(left: 4, bottom: 8),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: Text(
-            'Respaldo en Google Drive',
-            style: TextStyle(color: GymColors.textoTenue, fontSize: 14),
+            l10n.backupTitle,
+            style: const TextStyle(color: GymColors.textoTenue, fontSize: 14),
           ),
         ),
         Container(
@@ -212,15 +236,15 @@ class _BackupCardState extends State<BackupCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Tus datos viven en este teléfono. Respalda en tu propio Drive, sin crear cuenta en la app.',
-                style: TextStyle(fontSize: 15, height: 1.35),
+              Text(
+                l10n.backupDescription,
+                style: const TextStyle(fontSize: 15, height: 1.35),
               ),
               const SizedBox(height: 12),
               Text(
                 _last == null
-                    ? 'Aún no has respaldado'
-                    : 'Último respaldo: ${formatBackupDate(_last!)}',
+                    ? l10n.backupNever
+                    : l10n.backupLast(formatBackupDate(_last!, lang: lang)),
                 style: const TextStyle(
                   color: GymColors.textoTenue,
                   fontSize: 13,
@@ -239,9 +263,12 @@ class _BackupCardState extends State<BackupCard> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: const Text(
-                    'Respaldar ahora',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  child: Text(
+                    l10n.backupNow,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -258,9 +285,12 @@ class _BackupCardState extends State<BackupCard> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: const Text(
-                    'Restaurar desde Drive',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  child: Text(
+                    l10n.restoreFromDrive,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),

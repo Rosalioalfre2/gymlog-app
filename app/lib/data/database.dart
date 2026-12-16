@@ -36,6 +36,19 @@ class Exercises extends Table {
   IntColumn get gymId => integer().nullable().references(Gyms, #id)();
 }
 
+class ExercisePhotos extends Table {
+  @override
+  String get tableName => 'exercise_photos';
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get exerciseId => integer().references(
+    Exercises,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+  TextColumn get path => text()();
+  IntColumn get position => integer()();
+}
+
 class Workouts extends Table {
   @override
   String get tableName => 'workout';
@@ -56,6 +69,7 @@ class WorkoutExercises extends Table {
       integer().references(Workouts, #id, onDelete: KeyAction.cascade)();
   IntColumn get exerciseId => integer().references(Exercises, #id)();
   IntColumn get position => integer()();
+  TextColumn get notes => text().nullable()();
 }
 
 class SetEntries extends Table {
@@ -85,8 +99,66 @@ class Profiles extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class ActivityLogs extends Table {
+  @override
+  String get tableName => 'activity_logs';
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get day => dateTime()();
+  TextColumn get activityId => text()();
+  IntColumn get durationSec => integer()();
+  RealColumn get distanceM => real().nullable()();
+  IntColumn get laps => integer().nullable()();
+  IntColumn get steps => integer().nullable()();
+  IntColumn get caloriesKcal => integer().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// Medidas corporales por fecha.
+/// Guarda siempre los valores canónicos (kg y cm) junto con los valores y
+/// unidades tal como se ingresaron (regla 5).
+class BodyMeasurements extends Table {
+  @override
+  String get tableName => 'body_measurements';
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get day => dateTime()();
+
+  // Peso (canónico en kg + valor y unidad ingresados).
+  RealColumn get weightKg => real().nullable()();
+  RealColumn get enteredWeight => real().nullable()();
+  TextColumn get enteredWeightUnit => textEnum<WeightUnit>().nullable()();
+
+  // Circunferencias canónicas en cm (todas nullable).
+  RealColumn get waistCm => real().nullable()();
+  RealColumn get chestCm => real().nullable()();
+  RealColumn get armCm => real().nullable()();
+  RealColumn get stomachCm => real().nullable()();
+  RealColumn get hipCm => real().nullable()();
+  RealColumn get thighCm => real().nullable()();
+  RealColumn get calfCm => real().nullable()();
+
+  // Valores y unidad tal como se ingresaron (cm o in).
+  RealColumn get enteredWaist => real().nullable()();
+  RealColumn get enteredChest => real().nullable()();
+  RealColumn get enteredArm => real().nullable()();
+  RealColumn get enteredStomach => real().nullable()();
+  RealColumn get enteredHip => real().nullable()();
+  RealColumn get enteredThigh => real().nullable()();
+  RealColumn get enteredCalf => real().nullable()();
+  TextColumn get enteredLengthUnit => textEnum<MeasurementUnit>().nullable()();
+}
+
 @DriftDatabase(
-  tables: [Gyms, Exercises, Workouts, WorkoutExercises, SetEntries, Profiles],
+  tables: [
+    Gyms,
+    Exercises,
+    ExercisePhotos,
+    Workouts,
+    WorkoutExercises,
+    SetEntries,
+    Profiles,
+    ActivityLogs,
+    BodyMeasurements,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
@@ -99,7 +171,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -112,6 +184,23 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           'UPDATE workout SET finished_at = date WHERE finished_at IS NULL',
         );
+      }
+      if (from < 3) {
+        await m.createTable(exercisePhotos);
+        // Conserva la foto previa de cada ejercicio como portada (posición 0).
+        await customStatement(
+          'INSERT INTO exercise_photos (exercise_id, path, position) '
+          "SELECT id, image, 0 FROM exercise WHERE image IS NOT NULL AND image != ''",
+        );
+      }
+      if (from < 4) {
+        await m.createTable(activityLogs);
+      }
+      if (from < 5) {
+        await m.createTable(bodyMeasurements);
+      }
+      if (from < 6) {
+        await m.addColumn(workoutExercises, workoutExercises.notes);
       }
     },
     beforeOpen: (details) => customStatement('PRAGMA foreign_keys = ON'),

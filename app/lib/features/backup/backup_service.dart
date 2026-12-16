@@ -165,10 +165,20 @@ class BackupService {
   (Set<String>, String?) _readSnapshot(String path) {
     final d = sql.sqlite3.open(path, mode: sql.OpenMode.readOnly);
     try {
-      final rows = d.select(
-        "SELECT image AS p FROM exercise WHERE source = 'custom' AND image IS NOT NULL "
-        'UNION SELECT photo_path FROM profile WHERE photo_path IS NOT NULL',
-      );
+      final hasExercisePhotos = d
+          .select(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='exercise_photos'",
+          )
+          .isNotEmpty;
+      final photosQuery = hasExercisePhotos
+          ? "SELECT image AS p FROM exercise WHERE source = 'custom' AND image IS NOT NULL "
+                'UNION SELECT ep.path AS p FROM exercise_photos ep '
+                'JOIN exercise e ON e.id = ep.exercise_id '
+                "WHERE e.source = 'custom' "
+                'UNION SELECT photo_path AS p FROM profile WHERE photo_path IS NOT NULL'
+          : "SELECT image AS p FROM exercise WHERE source = 'custom' AND image IS NOT NULL "
+                'UNION SELECT photo_path AS p FROM profile WHERE photo_path IS NOT NULL';
+      final rows = d.select(photosQuery);
       final id = prefs?.getInt('active_gym_id');
       String? gym;
       if (id != null) {
@@ -186,7 +196,10 @@ class BackupService {
     if (p == null) return null;
     final m = <String, Object>{};
     for (final k in p.getKeys()) {
-      if (k == 'preferred_unit' || k.startsWith('share.')) {
+      if (k == 'preferred_unit' ||
+          k == 'measurement_unit' ||
+          k == 'language' ||
+          k.startsWith('share.')) {
         final v = p.get(k);
         if (v != null) m[k] = v;
       }
@@ -208,11 +221,25 @@ class BackupService {
       await newDb.writeAsBytes(v.bytes[_dbEntry]!);
       _checkDatabase(newDb.path, db.schemaVersion);
       final photoMap = <String, String>{};
-      for (final entry in v.photos.entries) {
+      if (v.photos.isNotEmpty) {
         await restoredPhotos.create(recursive: true);
-        final dest = '${restoredPhotos.path}/${_basename(entry.key)}';
-        await File(dest).writeAsBytes(v.bytes[entry.key]!);
-        photoMap[entry.value] = dest;
+        final canonicalPhotosDir = await restoredPhotos.resolveSymbolicLinks();
+        for (final entry in v.photos.entries) {
+          final fileName = _basename(entry.key);
+          if (fileName.isEmpty ||
+              fileName == '.' ||
+              fileName == '..' ||
+              fileName.contains('/') ||
+              fileName.contains('\\')) {
+            throw BackupException('El respaldo contiene rutas no permitidas.');
+          }
+          final destFile = File('$canonicalPhotosDir/$fileName');
+          if (destFile.parent.path != canonicalPhotosDir) {
+            throw BackupException('El respaldo contiene rutas no permitidas.');
+          }
+          await destFile.writeAsBytes(v.bytes[entry.key]!);
+          photoMap[entry.value] = destFile.path;
+        }
       }
       // Las rutas de fotos apuntan a la carpeta de esta instalación.
       final gymId = _rewrite(newDb.path, photoMap, v.prefs['active_gym_name']);
@@ -245,7 +272,12 @@ class BackupService {
     if (p == null) return;
     for (final e in m.entries) {
       final k = e.key, val = e.value;
-      if (k != 'preferred_unit' && !k.startsWith('share.')) continue;
+      if (k != 'preferred_unit' &&
+          k != 'measurement_unit' &&
+          k != 'language' &&
+          !k.startsWith('share.')) {
+        continue;
+      }
       if (val is String) await p.setString(k, val);
       if (val is bool) await p.setBool(k, val);
       if (val is int) await p.setInt(k, val);
@@ -385,12 +417,25 @@ class BackupService {
     }
     final photos = <String, String>{};
     final rawPhotos = manifest['photos'];
+    var photoBytes = 0;
     if (rawPhotos is Map) {
       for (final e in rawPhotos.entries) {
-        if (e.key is! String || e.value is! String || !listed.contains(e.key)) {
+        final key = e.key;
+        final value = e.value;
+        if (key is! String ||
+            value is! String ||
+            !key.startsWith(_photosDir) ||
+            !_safeName(key) ||
+            !listed.contains(key)) {
           throw BackupException('El manifest del respaldo está dañado.');
         }
-        photos[e.key as String] = e.value as String;
+        photoBytes += bytes[key]!.length;
+        if (photoBytes > maxPhotosBytes) {
+          throw BackupException(
+            'Las fotos del respaldo superan el límite permitido.',
+          );
+        }
+        photos[key] = value;
       }
     }
     var prefsMap = <String, Object?>{};
@@ -411,7 +456,10 @@ class BackupService {
   /// `photos/<archivo>`; rechaza `..`, rutas absolutas y separadores raros
   /// (zip-slip).
   bool _safeName(String name) {
-    if (name.contains('\\') || name.startsWith('/') || name.contains(':')) {
+    if (name.contains('\\') ||
+        name.startsWith('/') ||
+        name.contains(':') ||
+        name.contains('\x00')) {
       return false;
     }
     final parts = name.split('/');
@@ -438,11 +486,22 @@ class _Validated {
 int? _rewrite(String dbPath, Map<String, String> map, Object? gymName) {
   final d = _open(dbPath);
   try {
+    final hasExercisePhotos = d
+        .select(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='exercise_photos'",
+        )
+        .isNotEmpty;
     for (final e in map.entries) {
       d.execute('UPDATE exercise SET image = ? WHERE image = ?', [
         e.value,
         e.key,
       ]);
+      if (hasExercisePhotos) {
+        d.execute('UPDATE exercise_photos SET path = ? WHERE path = ?', [
+          e.value,
+          e.key,
+        ]);
+      }
       d.execute('UPDATE profile SET photo_path = ? WHERE photo_path = ?', [
         e.value,
         e.key,
@@ -492,7 +551,13 @@ void _checkDatabase(String path, int maxVersion) {
       ))
         r['name'] as String,
     };
-    if (!have.containsAll(_tables)) {
+    final requiredTables = {
+      ..._tables,
+      if (version >= 3) 'exercise_photos',
+      if (version >= 4) 'activity_logs',
+      if (version >= 5) 'body_measurements',
+    };
+    if (!have.containsAll(requiredTables)) {
       throw BackupException('A la base del respaldo le faltan tablas.');
     }
   } on sql.SqliteException {

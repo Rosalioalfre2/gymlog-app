@@ -34,7 +34,8 @@ class WorkoutStore {
     : gyms = GymRepository(db),
       workouts = WorkoutRepository(db),
       sets = SetRepository(db),
-      profile = ProfileRepository(db) {
+      profile = ProfileRepository(db),
+      activities = ActivityLogRepository(db) {
     refresh?.addListener(_onRefresh);
   }
 
@@ -59,12 +60,18 @@ class WorkoutStore {
   final WorkoutRepository workouts;
   final SetRepository sets;
   final ProfileRepository profile;
+  final ActivityLogRepository activities;
 
   /// Sube con cada escritura; las pantallas que listan datos lo escuchan.
   final changes = ValueNotifier<int>(0);
   T _bump<T>(T v) {
     changes.value++;
     return v;
+  }
+
+  /// Notifica cambios externos (p. ej. al guardar una actividad de cardio).
+  void notifyChanged() {
+    if (!_disposed) changes.value++;
   }
 
   /// Gimnasio activo de Ajustes si es válido; si no, el del último
@@ -168,6 +175,30 @@ class WorkoutStore {
     )..where((x) => x.id.equals(weId))).go();
     await _renumber(workoutId);
     _bump(null);
+  }
+
+  /// Guarda o limpia la nota de un ejercicio de la sesión.
+  Future<void> setExerciseNote(int weId, String? note) async {
+    await workouts.setExerciseNote(weId, note);
+    _bump(null);
+  }
+
+  /// Cambia de ejercicio en la sesión de forma atómica conservando las series
+  /// (o vaciando sus valores si [keepValues] es false). Devuelve el id del
+  /// `workout_exercise` resultante.
+  Future<int> changeExercise({
+    required int workoutId,
+    required int workoutExerciseId,
+    required int newExerciseId,
+    bool keepValues = true,
+  }) async {
+    final id = await workouts.changeExercise(
+      workoutId: workoutId,
+      workoutExerciseId: workoutExerciseId,
+      newExerciseId: newExerciseId,
+      keepValues: keepValues,
+    );
+    return _bump(id);
   }
 
   /// [order] = ids de workout_exercise en el orden nuevo.
@@ -276,12 +307,12 @@ class WorkoutStore {
     return r?.readTable(db.setEntries);
   }
 
-  Future<WorkoutSummary> summary(Workout w) async {
+  Future<WorkoutSummary> summary(Workout w, {String lang = 'es'}) async {
     final items = await this.items(w.id);
     final muscles = <String>{
       for (final i in items)
         for (final m in splitMuscles(i.exercise.primaryMuscles))
-          if (m.trim().isNotEmpty) muscleLabel(m.trim()),
+          if (m.trim().isNotEmpty) muscleLabel(m.trim(), lang: lang),
     };
     return WorkoutSummary(
       w,

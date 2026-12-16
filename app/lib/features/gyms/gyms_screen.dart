@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/repositories.dart';
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
 import '../../units.dart';
 import '../settings/app_scope.dart';
@@ -61,9 +62,10 @@ class _GymsScreenState extends State<GymsScreen> {
   }
 
   Future<void> _delete(GymEntry entry) async {
+    final l10n = l10nOf(context);
     final all = _entries!;
     if (all.length <= 1) {
-      _snack('No puedes borrar tu único gimnasio.');
+      _snack(l10n.cannotDeleteOnlyGym);
       return;
     }
     final target = all.firstWhere(
@@ -73,21 +75,20 @@ class _GymsScreenState extends State<GymsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('¿Borrar "${entry.gym.name}"?'),
+        title: Text(l10n.deleteGymTitle(entry.gym.name)),
         content: Text(
           entry.workouts > 0
-              ? 'Tiene ${entry.workouts} entrenamiento(s). Pasarán a "${target.gym.name}". '
-                    'Tus registros se conservan y se muestran convertidos a la unidad que uses.'
-              : 'Esta acción no se puede deshacer.',
+              ? l10n.deleteGymWithWorkouts(entry.workouts, target.gym.name)
+              : l10n.actionCannotBeUndone,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            child: Text(l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Borrar'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -106,12 +107,13 @@ class _GymsScreenState extends State<GymsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final entries = _entries;
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Gimnasios',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          l10n.gymsTitle,
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: entries == null
@@ -119,18 +121,18 @@ class _GymsScreenState extends State<GymsScreen> {
           : ListView(
               padding: const EdgeInsets.all(24),
               children: [
-                const Text(
-                  'Cada gimnasio guarda su unidad. Si cambias de unidad, tus registros se convierten solos.',
-                  style: TextStyle(color: GymColors.textoTenue),
+                Text(
+                  l10n.gymsHint,
+                  style: const TextStyle(color: GymColors.textoTenue),
                 ),
                 const SizedBox(height: 16),
                 if (entries.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
                     child: Text(
-                      'Aún no tienes gimnasios. Crea el primero.',
+                      l10n.gymsEmpty,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: GymColors.textoTenue),
+                      style: const TextStyle(color: GymColors.textoTenue),
                     ),
                   ),
                 for (final e in entries)
@@ -156,9 +158,9 @@ class _GymsScreenState extends State<GymsScreen> {
                         borderRadius: BorderRadius.circular(18),
                       ),
                     ),
-                    child: const Text(
-                      '+ Nuevo gimnasio',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                    child: Text(
+                      l10n.newGymButton,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -182,6 +184,7 @@ class _GymTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final g = entry.gym;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -198,7 +201,9 @@ class _GymTile extends StatelessWidget {
               onTap: active ? null : onUse,
               child: Semantics(
                 button: !active,
-                label: active ? '${g.name}, gimnasio activo' : 'Usar ${g.name}',
+                label: active
+                    ? l10n.gymActiveSemantic(g.name)
+                    : l10n.gymUseSemantic(g.name),
                 excludeSemantics: true,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 80),
@@ -217,7 +222,7 @@ class _GymTile extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        active ? 'Activo' : 'Usar este',
+                        active ? l10n.gymActive : l10n.gymUseThis,
                         style: TextStyle(
                           color: active
                               ? GymColors.acento
@@ -246,12 +251,12 @@ class _GymTile extends StatelessWidget {
             ),
           ),
           PopupMenuButton<String>(
-            tooltip: 'Opciones de ${g.name}',
+            tooltip: l10n.gymOptionsTooltip(g.name),
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Editar')),
-              PopupMenuItem(value: 'delete', child: Text('Borrar')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'edit', child: Text(l10n.edit)),
+              PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
             ],
           ),
         ],
@@ -282,10 +287,11 @@ class _GymDialogState extends State<_GymDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final valid = _name.text.trim().isNotEmpty;
     return AlertDialog(
       title: Text(
-        widget.initial == null ? 'Nuevo gimnasio' : 'Editar gimnasio',
+        widget.initial == null ? l10n.newGymTitle : l10n.editGymTitle,
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -294,7 +300,7 @@ class _GymDialogState extends State<_GymDialog> {
             controller: _name,
             autofocus: true,
             maxLength: 40,
-            decoration: const InputDecoration(labelText: 'Nombre'),
+            decoration: InputDecoration(labelText: l10n.name),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 8),
@@ -307,11 +313,11 @@ class _GymDialogState extends State<_GymDialog> {
             onSelectionChanged: (s) => setState(() => _unit = s.first),
           ),
           if (widget.initial != null && widget.initial!.gym.unit != _unit)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Tus registros se conservan y se muestran convertidos a la unidad que uses.',
-                style: TextStyle(color: GymColors.textoTenue, fontSize: 12),
+                l10n.gymUnitChangeHint,
+                style: const TextStyle(color: GymColors.textoTenue, fontSize: 12),
               ),
             ),
         ],
@@ -319,7 +325,7 @@ class _GymDialogState extends State<_GymDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+          child: Text(l10n.cancel),
         ),
         TextButton(
           onPressed: valid
@@ -328,7 +334,7 @@ class _GymDialogState extends State<_GymDialog> {
                   unit: _unit,
                 ))
               : null,
-          child: const Text('Guardar'),
+          child: Text(l10n.save),
         ),
       ],
     );

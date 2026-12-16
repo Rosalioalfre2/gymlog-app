@@ -1,0 +1,642 @@
+{
+  "@@locale": "es",
+  "navHome": "Inicio",
+  "navCatalog": "Catálogo",
+  "navProgress": "Progreso",
+  "navSettings": "Ajustes",
+  "restoring": "Restaurando…",
+  "appNotReady": "La app no está lista. Intenta de nuevo.",
+  "back": "Volver",
+  "cancel": "Cancelar",
+  "save": "Guardar",
+  "delete": "Borrar",
+  "edit": "Editar",
+  "remove": "Quitar",
+  "change": "Cambiar",
+  "understood": "Entendido",
+  "camera": "Cámara",
+  "gallery": "Galería",
+  "removePhoto": "Quitar foto",
+  "name": "Nombre",
+  "settingsTitle": "Ajustes",
+  "yourProfile": "Tu perfil",
+  "editNameAndPhoto": "Editar nombre y foto",
+  "languageLabel": "Idioma",
+  "languageSpanish": "Español",
+  "languageEnglish": "English",
+  "languageHint": "Cambia nombres de ejercicios, músculos y equipo.",
+  "preferredUnitLabel": "Unidad preferida",
+  "unitKilograms": "Kilogramos (kg)",
+  "unitPounds": "Libras (lb)",
+  "preferredUnitHint": "Se usa para Progreso y Reporte. Cada gimnasio guarda además su propia unidad para registrar.",
+  "myGyms": "Mis gimnasios",
+  "howShouldWeCallYou": "¿Cómo te llamamos?",
+  "profilePrivacyHint": "Tu nombre y foto se quedan en este teléfono. Si respaldas en Drive, también van en el respaldo.",
+  "profilePhotoSemantic": "Foto de perfil",
+  "profileNoNameSemantic": "Perfil sin nombre",
+  "profileInitialSemantic": "Inicial del perfil: {initial}",
+  "@profileInitialSemantic": {
+    "placeholders": {
+      "initial": {"type": "String"}
+    }
+  },
+  "backupTitle": "Respaldo en Google Drive",
+  "backupDescription": "Tus datos viven en este teléfono. Respalda en tu propio Drive, sin crear cuenta en la app.",
+  "backupNever": "Aún no has respaldado",
+  "backupLast": "Último respaldo: {date}",
+  "@backupLast": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "backupNow": "Respaldar ahora",
+  "restoreFromDrive": "Restaurar desde Drive",
+  "backupUploading": "Subiendo respaldo…",
+  "backupDone": "Respaldo completado",
+  "backupSearching": "Buscando respaldos…",
+  "backupNoneInDrive": "No hay respaldos en tu Drive.",
+  "backupChooseTitle": "Elige un respaldo",
+  "backupRestoreDialogTitle": "¿Restaurar este respaldo?",
+  "backupRestoreDialogBody": "Se reemplazarán todos los datos actuales de GymLog por los del respaldo del {date}. Esta acción no se puede deshacer.",
+  "@backupRestoreDialogBody": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "restore": "Restaurar",
+  "backupRestored": "Datos restaurados",
+  "backupErrNotConfigured": "Falta configurar Google Drive",
+  "backupErrAuthCancelled": "Inicio de sesión cancelado",
+  "backupErrNoInternet": "Sin conexión. Revisa tu internet e intenta de nuevo.",
+  "backupErrAction": "No se pudo {action}. Intenta de nuevo.",
+  "@backupErrAction": {
+    "placeholders": {
+      "action": {"type": "String"}
+    }
+  },
+  "backupActionBackup": "respaldar",
+  "backupActionSearch": "buscar respaldos",
+  "backupActionRestore": "restaurar",
+  "gymsTitle": "Gimnasios",
+  "gymsHint": "Cada gimnasio guarda su unidad. Si cambias de unidad, tus registros se convierten solos.",
+  "gymsEmpty": "Aún no tienes gimnasios. Crea el primero.",
+  "newGymButton": "+ Nuevo gimnasio",
+  "cannotDeleteOnlyGym": "No puedes borrar tu único gimnasio.",
+  "deleteGymTitle": "¿Borrar \"{name}\"?",
+  "@deleteGymTitle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "deleteGymWithWorkouts": "Tiene {count} entrenamiento(s). Pasarán a \"{target}\". Tus registros se conservan y se muestran convertidos a la unidad que uses.",
+  "@deleteGymWithWorkouts": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "target": {"type": "String"}
+    }
+  },
+  "actionCannotBeUndone": "Esta acción no se puede deshacer.",
+  "gymActiveSemantic": "{name}, gimnasio activo",
+  "@gymActiveSemantic": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "gymUseSemantic": "Usar {name}",
+  "@gymUseSemantic": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "gymActive": "Activo",
+  "gymUseThis": "Usar este",
+  "gymOptionsTooltip": "Opciones de {name}",
+  "@gymOptionsTooltip": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "newGymTitle": "Nuevo gimnasio",
+  "editGymTitle": "Editar gimnasio",
+  "gymUnitChangeHint": "Tus registros se conservan y se muestran convertidos a la unidad que uses.",
+  "defaultGymName": "Mi gimnasio",
+  "catalogTitle": "Catálogo",
+  "chooseExerciseTitle": "Elegir ejercicio",
+  "searchExerciseHint": "Buscar ejercicio, músculo o máquina",
+  "filtersTooltip": "Filtros",
+  "filtersActiveTooltip": "Filtros ({count} activos)",
+  "@filtersActiveTooltip": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "createCustomExerciseTooltip": "Crear ejercicio propio",
+  "noResults": "Sin resultados",
+  "filterType": "Tipo",
+  "filterAll": "Todos",
+  "filterFreeWeightShort": "Mancuerna/barra",
+  "filterMuscle": "Músculo",
+  "clearFilters": "Limpiar filtros",
+  "addExerciseTooltip": "Agregar {name}",
+  "@addExerciseTooltip": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "editExerciseTooltip": "Editar ejercicio",
+  "photosLabel": "Fotos",
+  "photoIndexOfTotal": "Foto {index} de {total}",
+  "@photoIndexOfTotal": {
+    "placeholders": {
+      "index": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "addPhotosSemantic": "Agregar fotos",
+  "musclesLabel": "Músculos",
+  "howToDoIt": "Cómo hacerlo",
+  "lastRecordHeader": "Último registro · {when}",
+  "@lastRecordHeader": {
+    "placeholders": {
+      "when": {"type": "String"}
+    }
+  },
+  "addToWorkout": "Agregar al entrenamiento",
+  "editExerciseTitle": "Editar ejercicio",
+  "customExerciseTitle": "Ejercicio propio",
+  "photosCountOfMax": "{count} de {max}",
+  "@photosCountOfMax": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "max": {"type": "int"}
+    }
+  },
+  "photosHelpHint": "En la galería puedes elegir varias fotos.\nMantén presionada una foto y arrástrala para cambiar el orden; la primera es la portada.",
+  "bodyweightNoWeight": "Peso corporal (sin peso)",
+  "musclesWorked": "Músculos trabajados",
+  "chooseAtLeastOneMuscle": "Elige al menos un músculo",
+  "saveExercise": "Guardar ejercicio",
+  "deleteExercise": "Borrar ejercicio",
+  "cannotDeleteTitle": "No se puede borrar",
+  "cannotDeleteExerciseBody": "Este ejercicio ya tiene series registradas en tus entrenamientos. Borrarlo dejaría esos entrenamientos incompletos.",
+  "deleteExerciseDialogTitle": "¿Borrar ejercicio?",
+  "deleteExerciseDialogBody": "Se borrará \"{name}\".",
+  "@deleteExerciseDialogBody": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "coverBadge": "Portada",
+  "exerciseNameEmptyError": "Escribe un nombre",
+  "exerciseNameDuplicateError": "Ya existe un ejercicio con ese nombre",
+  "hello": "Hola",
+  "helloName": "Hola, {name}",
+  "@helloName": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "workoutInProgress": "Entrenamiento en curso · {day}",
+  "@workoutInProgress": {
+    "placeholders": {
+      "day": {"type": "String"}
+    }
+  },
+  "continueAction": "Continuar",
+  "logWorkout": "Registrar entrenamiento",
+  "logWorkoutSubtitle": "Elige día y horario para empezar",
+  "recentWorkouts": "Últimos entrenamientos",
+  "noWorkoutsYet": "Aún no hay entrenamientos",
+  "exerciseCount": "{count, plural, =1{1 ejercicio} other{{count} ejercicios}}",
+  "@exerciseCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "setCount": "{count, plural, =1{1 serie} other{{count} series}}",
+  "@setCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "profileSemantic": "Perfil",
+  "workoutsThisWeek": "{count, plural, =1{1 entreno esta semana} other{{count} entrenos esta semana}}",
+  "@workoutsThisWeek": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "viewReportArrow": "Ver reporte ›",
+  "daySetsSemantic": "{day}: {count} series",
+  "@daySetsSemantic": {
+    "placeholders": {
+      "day": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  },
+  "newWorkoutTitle": "Nuevo entrenamiento",
+  "dayLabel": "Día",
+  "changeDaySemantic": "Cambiar día",
+  "timeSlotLabel": "Horario",
+  "gymLabel": "Gimnasio",
+  "changeGymSemantic": "Cambiar gimnasio",
+  "startAction": "Empezar",
+  "workoutTitle": "Entrenamiento",
+  "addFirstExercise": "Agrega tu primer ejercicio",
+  "addExerciseButton": "+ Agregar ejercicio",
+  "finishWorkoutButton": "Terminar entrenamiento",
+  "finishWorkoutDialogTitle": "¿Terminar entrenamiento?",
+  "finishWorkoutEmptyBody": "No tiene ejercicios: se descartará.",
+  "finishWorkoutSummaryBody": "Se guardará con {exercises} y {sets}.",
+  "@finishWorkoutSummaryBody": {
+    "placeholders": {
+      "exercises": {"type": "String"},
+      "sets": {"type": "String"}
+    }
+  },
+  "discard": "Descartar",
+  "finish": "Terminar",
+  "removeExerciseTitle": "¿Quitar {name}?",
+  "@removeExerciseTitle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "removeExerciseBody": "Se borrarán sus series.",
+  "removeExerciseTooltip": "Quitar {name}",
+  "@removeExerciseTooltip": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "reorderExerciseSemantic": "Reordenar {name}",
+  "@reorderExerciseSemantic": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "modePerSet": "Serie por serie",
+  "modeSameForAll": "Igual para todas",
+  "setColumnHeader": "Serie",
+  "repsColumnHeader": "Reps",
+  "weightColumnHeader": "Peso ({unit})",
+  "@weightColumnHeader": {
+    "placeholders": {
+      "unit": {"type": "String"}
+    }
+  },
+  "addSetButton": "+ Agregar serie",
+  "sameForAllTip": "Tip: usa \"Igual para todas\" para llenar todas las series con las mismas reps y peso en un paso.",
+  "repsOfSetLabel": "Repeticiones de la serie {index}",
+  "@repsOfSetLabel": {
+    "placeholders": {
+      "index": {"type": "int"}
+    }
+  },
+  "weightOfSetLabel": "Peso de la serie {index}",
+  "@weightOfSetLabel": {
+    "placeholders": {
+      "index": {"type": "int"}
+    }
+  },
+  "removeSetTooltip": "Quitar serie {index}",
+  "@removeSetTooltip": {
+    "placeholders": {
+      "index": {"type": "int"}
+    }
+  },
+  "setsLabel": "Series",
+  "repsLabel": "Repeticiones",
+  "lessLabel": "Menos {label}",
+  "@lessLabel": {
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "moreLabel": "Más {label}",
+  "@moreLabel": {
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "limitsText": "series y repeticiones entre 1 y {maxReps}, peso mayor que 0 y hasta {maxWeight} {unit}.",
+  "@limitsText": {
+    "placeholders": {
+      "maxReps": {"type": "int"},
+      "maxWeight": {"type": "String"},
+      "unit": {"type": "String"}
+    }
+  },
+  "checkValuesError": "Revisa los valores: {limits}",
+  "@checkValuesError": {
+    "placeholders": {
+      "limits": {"type": "String"}
+    }
+  },
+  "checkRedSetsError": "Revisa las series en rojo: {limits}",
+  "@checkRedSetsError": {
+    "placeholders": {
+      "limits": {"type": "String"}
+    }
+  },
+  "checkRepsWeightBeforeAdd": "Revisa repeticiones y peso antes de agregar la serie",
+  "fixSetBeforeAdd": "Corrige la serie {index} antes de agregar otra",
+  "@fixSetBeforeAdd": {
+    "placeholders": {
+      "index": {"type": "int"}
+    }
+  },
+  "sameModeSummaryWithWeight": "Se registrarán {sets} de {reps} con {weight} {unit}. Después puedes editar cada serie.",
+  "@sameModeSummaryWithWeight": {
+    "placeholders": {
+      "sets": {"type": "String"},
+      "reps": {"type": "String"},
+      "weight": {"type": "String"},
+      "unit": {"type": "String"}
+    }
+  },
+  "sameModeSummaryNoWeight": "Se registrarán {sets} de {reps}. Después puedes editar cada serie.",
+  "@sameModeSummaryNoWeight": {
+    "placeholders": {
+      "sets": {"type": "String"},
+      "reps": {"type": "String"}
+    }
+  },
+  "repCount": "{count, plural, =1{1 repetición} other{{count} repeticiones}}",
+  "@repCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "reportTitle": "Reporte",
+  "shareAction": "Compartir",
+  "statWorkouts": "Entrenos",
+  "statCurrentStreak": "Racha actual",
+  "statStreakShort": "Racha",
+  "statSets": "Series",
+  "dayCount": "{count, plural, =1{1 día} other{{count} días}}",
+  "@dayCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "mostWorkedMuscles": "Músculos más trabajados",
+  "noSetsThisMonth": "Sin series este mes. Registra un entrenamiento para verlo aquí.",
+  "musclePercentSemantic": "{name}: {percent} por ciento de las series",
+  "@musclePercentSemantic": {
+    "placeholders": {
+      "name": {"type": "String"},
+      "percent": {"type": "int"}
+    }
+  },
+  "prevMonthTooltip": "Mes anterior",
+  "nextMonthTooltip": "Mes siguiente",
+  "heatLess": "Menos ",
+  "heatMoreSets": " Más series",
+  "heatDayFutureSemantic": "{day} de {month}: día futuro",
+  "@heatDayFutureSemantic": {
+    "placeholders": {
+      "day": {"type": "int"},
+      "month": {"type": "String"}
+    }
+  },
+  "heatDayNoSetsSemantic": "{day} de {month}: sin series",
+  "@heatDayNoSetsSemantic": {
+    "placeholders": {
+      "day": {"type": "int"},
+      "month": {"type": "String"}
+    }
+  },
+  "heatDaySetsSemantic": "{day} de {month}: {sets} series",
+  "@heatDaySetsSemantic": {
+    "placeholders": {
+      "day": {"type": "int"},
+      "month": {"type": "String"},
+      "sets": {"type": "int"}
+    }
+  },
+  "progressTitle": "Progreso",
+  "viewReport": "Ver reporte",
+  "changeExerciseSemantic": "Cambiar ejercicio, actual: {name}",
+  "@changeExerciseSemantic": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "maxWeight": "Peso máximo",
+  "lastVolume": "Volumen último",
+  "volume": "Volumen",
+  "noWeightsLogged": "Este ejercicio no tiene pesos registrados.",
+  "weightsUnitHint": "Los pesos se muestran en la unidad que elijas, aunque los hayas registrado en otro gimnasio.",
+  "shareProgress": "Compartir progreso",
+  "progressEmpty": "Aún no hay datos. Registra un entrenamiento y aquí verás cómo avanzas en cada ejercicio.",
+  "singleLogChart": "Un solo registro: {value} {unit} el {date}",
+  "@singleLogChart": {
+    "placeholders": {
+      "value": {"type": "String"},
+      "unit": {"type": "String"},
+      "date": {"type": "String"}
+    }
+  },
+  "chartSemantic": "Gráfica de progreso con {count} registros, de {first} a {last} {unit}",
+  "@chartSemantic": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "first": {"type": "String"},
+      "last": {"type": "String"},
+      "unit": {"type": "String"}
+    }
+  },
+  "shareLocalNotice": "Se genera una imagen en tu teléfono. No se sube nada a ningún servidor.",
+  "shareLoadError": "No se pudieron cargar tus datos.",
+  "shareWhatToInclude": "Qué incluir",
+  "sharePrivacyNotice": "Tu peso corporal y notas nunca se incluyen.",
+  "saveImage": "Guardar imagen",
+  "imageSaved": "Imagen guardada en tu galería.",
+  "imageSaveNoPermission": "Sin permiso para guardar la imagen.",
+  "actionFailed": "No se pudo completar la acción.",
+  "formatLabel": "Formato",
+  "formatSquare": "Cuadrada",
+  "formatStory": "Historia",
+  "periodThisWeek": "Esta semana",
+  "periodThisMonth": "Este mes",
+  "periodLast90Days": "Últimos 90 días",
+  "toggleHeatCalendar": "Calendario de calor",
+  "toggleStreakAndWorkouts": "Racha y entrenos",
+  "toggleMaxWeight": "Peso máximo por ejercicio",
+  "toggleMostWorkedMuscles": "Músculos más trabajados",
+  "toggleProfile": "Mi nombre y foto",
+  "toggleGymName": "Nombre del gimnasio",
+  "shareEmptyTitle": "Aún no hay nada que compartir",
+  "shareEmptyBody": "Registra un entrenamiento en este periodo y aquí aparecerá tu progreso.",
+  "recordsTitle": "Récords",
+  "catalogTabStrength": "Fuerza",
+  "catalogTabCardio": "Cardio",
+  "catalogTabFlexibility": "Flexibilidad",
+  "catalogTabCustom": "Propios",
+  "cardioActivitiesTitle": "Actividades de cardio",
+  "searchExerciseOrActivityHint": "Buscar ejercicio o actividad",
+  "logActivityTodayTitle": "Registro de hoy",
+  "activityDurationLabel": "Duración",
+  "activityDistanceLabel": "Distancia",
+  "activityLapsLabel": "Largos",
+  "activityPaceLabel": "Ritmo",
+  "activityStepsLabel": "Pasos",
+  "activityJumpsLabel": "Saltos",
+  "activityCaloriesLabel": "Calorías estimadas",
+  "activityCaloriesHint": "según duración",
+  "activityCountsAsWorkout": "Cuenta como entreno del día, igual que las series.",
+  "saveActivityAction": "Guardar actividad",
+  "activitySavedMessage": "Actividad guardada",
+  "activityDurationError": "Ingresa una duración mayor a 0",
+  "logActivityTooltip": "Registrar {name}",
+  "@logActivityTooltip": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "heatDayActivitySemantic": "{day} de {month}, actividad de cardio",
+  "@heatDayActivitySemantic": {
+    "placeholders": {
+      "day": {"type": "int"},
+      "month": {"type": "String"}
+    }
+  },
+  "cardioHistoryTitle": "Actividades de cardio",
+  "cardioEmptyCustom": "Aún no tienes ejercicios propios.",
+  "bodyMeasurementsUnitLabel": "Medidas del cuerpo",
+  "unitCentimeters": "Centímetros (cm)",
+  "unitInches": "Pulgadas (in)",
+  "bodyMeasurementsUnitHint": "Se usa para registrar y mostrar tus medidas corporales.",
+  "progressTabExercises": "Ejercicios",
+  "progressTabMeasurements": "Medidas",
+  "measurementsTitle": "Medidas",
+  "measurementsSubtitle": "Tu cuerpo, semana a semana",
+  "measurementsWeightLabel": "Peso",
+  "measurementsDeltaSince": "{delta} desde {date}",
+  "@measurementsDeltaSince": {
+    "placeholders": {
+      "delta": {"type": "String"},
+      "date": {"type": "String"}
+    }
+  },
+  "measurementsRange1m": "1 m",
+  "measurementsRange3m": "3 m",
+  "measurementsRange6m": "6 m",
+  "measurementsRangeAll": "Todo",
+  "measurementsNoWeight": "Sin peso registrado en este rango.",
+  "measurementsBodyModelTitle": "Modelo corporal",
+  "measurementsTapToLogHint": "Toca un punto del modelo para registrar esa medida",
+  "measurementsLogAction": "Registrar medidas",
+  "measurementsCompareAction": "Comparar y animar",
+  "measurementsEmpty": "Aún no tienes medidas registradas. Registra tu peso o circunferencias para ver tu evolución.",
+  "measurementsNewTitle": "Nueva medida",
+  "measurementsDateToday": "Hoy · {date}",
+  "@measurementsDateToday": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "measurementsFieldWeight": "Peso",
+  "measurementsFieldWaist": "Cintura",
+  "measurementsFieldChest": "Pecho",
+  "measurementsFieldArm": "Brazo",
+  "measurementsFieldStomach": "Estómago",
+  "measurementsFieldHip": "Cadera",
+  "measurementsFieldThigh": "Muslo",
+  "measurementsFieldCalf": "Pantorrilla",
+  "measurementsUnitHint": "Unidad: {weightUnit} y {lengthUnit} (cambia en Ajustes)",
+  "@measurementsUnitHint": {
+    "placeholders": {
+      "weightUnit": {"type": "String"},
+      "lengthUnit": {"type": "String"}
+    }
+  },
+  "measurementsSaveButton": "Guardar medidas",
+  "measurementsSavedMessage": "Medidas guardadas",
+  "measurementsValidationEmpty": "Ingresa al menos una medida válida.",
+  "measurementsCompareTitle": "Mi progreso corporal",
+  "measurementsCompareSubtitle": "{start} · {end}",
+  "@measurementsCompareSubtitle": {
+    "placeholders": {
+      "start": {"type": "String"},
+      "end": {"type": "String"}
+    }
+  },
+  "measurementsTimelineLabel": "Línea de tiempo",
+  "measurementsCompareHint": "El modelo se transforma entre fechas al reproducir.",
+  "measurementsCompareNeedTwo": "Registra al menos dos fechas distintas para comparar y animar tu progreso.",
+  "measurementsTodayShort": "Hoy",
+  "measurementsPlaySemantic": "Reproducir animación",
+  "measurementsPauseSemantic": "Pausar animación",
+  "exerciseMenuTooltip": "Opciones de {name}",
+  "@exerciseMenuTooltip": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "changeExerciseAction": "Cambiar ejercicio",
+  "changeExerciseKeepSetsSubtitle": "{count, plural, =0{Sin series registradas} =1{Conserva tu 1 serie} other{Conserva tus {count} series}}",
+  "@changeExerciseKeepSetsSubtitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "addExerciseNoteAction": "Agregar nota",
+  "editExerciseNoteAction": "Editar nota",
+  "exerciseNoteDialogTitle": "Nota del ejercicio",
+  "exerciseNoteHint": "Ej. Asiento en 4, agarre cerrado...",
+  "removeExerciseAndSetsAction": "Quitar ejercicio y sus series",
+  "changeExerciseTitle": "Cambiar ejercicio",
+  "changeExerciseNowLabel": "Ahora",
+  "changeExerciseEquivalentsTitle": "Equivalentes (mismo músculo y equipo)",
+  "equivalentBadge": "Equivalente",
+  "changeExerciseNoEquivalents": "No hay ejercicios equivalentes para este músculo y equipo.",
+  "changeExerciseOthersTitle": "Otros ejercicios",
+  "searchFullCatalogButton": "Buscar en todo el catálogo",
+  "nonEquivalentHint": "Si eliges uno no equivalente, las series se pasan igual pero te avisamos que cambia el músculo.",
+  "sameExerciseSelectedMessage": "Ya es el ejercicio actual.",
+  "confirmChangeTitle": "Confirmar cambio",
+  "changeFromLabel": "De",
+  "changeToLabel": "A",
+  "nonEquivalentMuscleWarning": "Este ejercicio no es equivalente: cambia el músculo primario ({fromMuscle} → {toMuscle}). Las series se pasan igual.",
+  "@nonEquivalentMuscleWarning": {
+    "placeholders": {
+      "fromMuscle": {"type": "String"},
+      "toMuscle": {"type": "String"}
+    }
+  },
+  "nonEquivalentKindWarning": "Este ejercicio no es equivalente: cambia el tipo de equipo ({fromKind} → {toKind}). Las series se pasan igual.",
+  "@nonEquivalentKindWarning": {
+    "placeholders": {
+      "fromKind": {"type": "String"},
+      "toKind": {"type": "String"}
+    }
+  },
+  "mergeIntoExistingNotice": "{name} ya está en esta sesión: las series se fusionarán al final.",
+  "@mergeIntoExistingNotice": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "setsToTransferTitle": "Series que se pasan",
+  "setNumberLabel": "Serie {index}",
+  "@setNumberLabel": {
+    "placeholders": {
+      "index": {"type": "int"}
+    }
+  },
+  "setValuesToFillLabel": "Por capturar",
+  "noSetsToTransferLabel": "Aún sin series registradas",
+  "keepWeightAndRepsLabel": "Conservar peso y repeticiones",
+  "keepWeightAndRepsHint": "Puedes ajustarlos después",
+  "clearWeightAndRepsHint": "Pasarán vacías para volver a capturarlas",
+  "progressPerExerciseNotice": "El progreso del gráfico se guarda por ejercicio: estas series cuentan para {toName} y dejan de contar para {fromName}.",
+  "@progressPerExerciseNotice": {
+    "placeholders": {
+      "toName": {"type": "String"},
+      "fromName": {"type": "String"}
+    }
+  },
+  "confirmChangeButton": "Cambiar y conservar series"
+}

@@ -94,5 +94,23 @@ const monthNames = [
   'Diciembre',
 ];
 
-String monthTitle(DateTime month) =>
-    '${monthNames[month.month - 1]} ${month.year}';
+const monthNamesEn = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+List<String> monthNamesFor(String lang) =>
+    lang == 'en' ? monthNamesEn : monthNames;
+
+String monthTitle(DateTime month, {String lang = 'es'}) =>
+    '${monthNamesFor(lang)[month.month - 1]} ${month.year}';

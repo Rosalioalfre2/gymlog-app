@@ -17,6 +17,9 @@ class WorkoutScope extends InheritedWidget {
   static WorkoutScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WorkoutScope>()!;
 
+  static WorkoutScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WorkoutScope>();
+
   @override
   bool updateShouldNotify(WorkoutScope old) =>
       store != old.store || pickExercise != old.pickExercise;

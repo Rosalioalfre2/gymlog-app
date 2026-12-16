@@ -3,8 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/database.dart';
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
 import '../../units.dart';
+import '../catalog/catalog_data.dart';
+import 'change_exercise_flow.dart';
 import 'sets.dart';
 import 'widgets.dart';
 import 'workout_scope.dart';
@@ -41,6 +44,7 @@ class SeriesScreen extends StatefulWidget {
 }
 
 class _SeriesScreenState extends State<SeriesScreen> {
+  late int _workoutExerciseId = widget.workoutExerciseId;
   SessionItem? _item;
   WeightUnit _unit = WeightUnit.kg;
   bool _loaded = false;
@@ -79,7 +83,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final w = (await _store.workout(widget.workoutId))!;
     _unit = (await _store.gyms.byId(w.gymId))!.unit;
     final item = (await _store.items(widget.workoutId))
-        .firstWhere((i) => i.entry.id == widget.workoutExerciseId);
+        .firstWhere((i) => i.entry.id == _workoutExerciseId);
     // Último peso usado en otro entrenamiento, convertido a esta unidad.
     final last = await _store.lastWeighted(item.exercise.id, w.id);
     final lastW = last == null ? null : shownWeight(last, _unit);
@@ -89,11 +93,19 @@ class _SeriesScreenState extends State<SeriesScreen> {
       _item = item;
       final first = item.sets.isEmpty ? null : item.sets.first;
       _n.text = '${item.sets.isEmpty ? 3 : item.sets.length}';
-      _reps.text = '${first?.reps ?? 10}';
+      _reps.text = '${first == null || first.reps <= 0 ? 10 : first.reps}';
+      final firstW = first == null ? null : shownWeight(first, _unit);
       _weight.text = first == null
           ? _defaultWeight
-          : numText(shownWeight(first, _unit) ?? 0);
+          : firstW == null
+          ? ''
+          : numText(firstW);
       if (item.sets.isEmpty) {
+        for (final r in _rows) {
+          r.reps.dispose();
+          r.weight.dispose();
+        }
+        _rows.clear();
         // Como el diseño 06: 3 filas listas; se guardan al ser válidas.
         for (var k = 0; k < 3; k++) {
           _rows.add(_Row(null, '10', _defaultWeight, null));
@@ -108,7 +120,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final sw = shownWeight(s, _unit);
     return _Row(
       s.id,
-      '${s.reps}',
+      s.reps <= 0 ? '' : '${s.reps}',
       sw == null ? '' : numText(sw),
       s.enteredWeight == null
           ? null
@@ -144,18 +156,19 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final n = _nVal, reps = parseReps(_reps.text);
     final w = parseWeight(_weight.text, _unit);
     if (n == null || reps == null || (_hasWeight && w == null)) {
+      final l10n = l10nOf(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Revisa los valores: $_limitsText')),
+        SnackBar(content: Text(l10n.checkValuesError(_limitsText(l10n)))),
       );
       return;
     }
     await _store.replaceSets(
-      widget.workoutExerciseId,
+      _workoutExerciseId,
       n,
       reps,
       _hasWeight ? EnteredWeight(w!, _unit) : null,
     );
-    final sets = await _store.sets.of(widget.workoutExerciseId);
+    final sets = await _store.sets.of(_workoutExerciseId);
     if (!mounted) return;
     setState(() {
       _loadRows(sets);
@@ -196,7 +209,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
         .where((x) => x.id != null)
         .length;
     r.id = -1; // reserva: evita un 2.º insert mientras se guarda
-    r.id = await _store.insertSetAt(widget.workoutExerciseId, idx, reps, w);
+    r.id = await _store.insertSetAt(_workoutExerciseId, idx, reps, w);
   }
 
   /// Agrega una serie copiando los valores VÁLIDOS de la anterior (o los de
@@ -228,19 +241,20 @@ class _SeriesScreenState extends State<SeriesScreen> {
     }
     if (reps == null || (_hasWeight && w == null)) {
       if (prev != null) setState(() => prev.error = true);
+      final l10n = l10nOf(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             prev == null
-                ? 'Revisa repeticiones y peso antes de agregar la serie'
-                : 'Corrige la serie ${_rows.length} antes de agregar otra',
+                ? l10n.checkRepsWeightBeforeAdd
+                : l10n.fixSetBeforeAdd(_rows.length),
           ),
         ),
       );
       return;
     }
     final id = await _store.insertSetAt(
-      widget.workoutExerciseId,
+      _workoutExerciseId,
       _rows.where((x) => x.id != null).length,
       reps,
       w,
@@ -252,7 +266,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
   }
 
   Future<void> _removeRow(_Row r) async {
-    if (r.id != null) await _store.deleteSet(widget.workoutExerciseId, r.id!);
+    if (r.id != null) await _store.deleteSet(_workoutExerciseId, r.id!);
     if (!mounted) return;
     setState(() => _rows.remove(r));
   }
@@ -264,9 +278,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
   }
 
   /// Límites de entrada, con el máximo de peso en la unidad del gimnasio.
-  String get _limitsText =>
-      'series y repeticiones entre 1 y $maxReps, peso mayor que 0 y hasta '
-      '${numText(fromKg(maxWeightKg, _unit).floorToDouble())} ${_unit.name}.';
+  String _limitsText(AppLocalizations l10n) => l10n.limitsText(
+    maxReps,
+    numText(fromKg(maxWeightKg, _unit).floorToDouble()),
+    _unit.name,
+  );
 
   int? get _nVal {
     final v = int.tryParse(_n.text.trim());
@@ -282,20 +298,26 @@ class _SeriesScreenState extends State<SeriesScreen> {
         return;
       }
       await _store.replaceSets(
-        widget.workoutExerciseId,
+        _workoutExerciseId,
         n,
         reps,
         _hasWeight ? EnteredWeight(w!, _unit) : null,
       );
     } else {
-      // Filas precargadas aún sin guardar: se guardan o se marcan en rojo.
-      for (final r in _rows.where((r) => r.id == null)) {
-        await _saveRow(r);
+      // Filas precargadas o vacías (p. ej. tras cambiar de ejercicio sin
+      // conservar valores): se guardan o se marcan en rojo.
+      for (final r in _rows) {
+        if (r.id == null ||
+            parseReps(r.reps.text) == null ||
+            (_hasWeight && _weightFor(r) == null)) {
+          await _saveRow(r);
+        }
       }
       if (_rows.any((r) => r.error)) {
         if (!mounted) return;
+        final l10n = l10nOf(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Revisa las series en rojo: $_limitsText')),
+          SnackBar(content: Text(l10n.checkRedSetsError(_limitsText(l10n)))),
         );
         return;
       }
@@ -303,26 +325,109 @@ class _SeriesScreenState extends State<SeriesScreen> {
     if (mounted) context.pop();
   }
 
+  Future<void> _openMenu() async {
+    final current = (await _store.items(widget.workoutId))
+        .where((i) => i.entry.id == _workoutExerciseId)
+        .firstOrNull;
+    if (current == null || !mounted) return;
+    final action = await showExerciseMenuSheet(context, current);
+    if (action == null || !mounted) return;
+    switch (action) {
+      case ExerciseMenuAction.change:
+        final resultId = await runChangeExerciseFlow(
+          context,
+          store: _store,
+          workoutId: widget.workoutId,
+          item: current,
+          unit: _unit,
+          pickExercise: WorkoutScope.of(context).pickExercise,
+        );
+        if (resultId != null && mounted) {
+          _workoutExerciseId = resultId;
+          await _load();
+        }
+      case ExerciseMenuAction.note:
+        final saved = await showExerciseNoteDialog(
+          context,
+          store: _store,
+          item: current,
+        );
+        if (saved && mounted) await _load();
+      case ExerciseMenuAction.remove:
+        final l10n = l10nOf(context);
+        final displayName = exerciseDisplayName(
+          current.exercise,
+          lang: langOf(context),
+        );
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text(l10n.removeExerciseTitle(displayName)),
+            content: Text(l10n.removeExerciseBody),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(l10n.cancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(l10n.remove),
+              ),
+            ],
+          ),
+        );
+        if (ok != true || !mounted) return;
+        await _store.removeExercise(widget.workoutId, _workoutExerciseId);
+        if (mounted) context.pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final item = _item;
     if (item == null) return const Scaffold();
+    final l10n = l10nOf(context);
+    final lang = langOf(context);
     final ex = item.exercise;
+    final displayName = exerciseDisplayName(ex, lang: lang);
     return Scaffold(
-      appBar: AppBar(backgroundColor: GymColors.fondo),
+      appBar: AppBar(
+        backgroundColor: GymColors.fondo,
+        actions: [
+          IconButton(
+            tooltip: l10n.exerciseMenuTooltip(displayName),
+            icon: const Icon(Icons.more_vert),
+            onPressed: _openMenu,
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(ex.name, style: titleStyle.copyWith(fontSize: 26)),
-              Text(exerciseLine(ex), style: mutedStyle),
+              Text(
+                displayName,
+                style: titleStyle.copyWith(fontSize: 26),
+              ),
+              Text(exerciseLine(ex, lang: lang), style: mutedStyle),
+              if (item.entry.notes != null &&
+                  item.entry.notes!.trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  item.entry.notes!.trim(),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: GymColors.acento,
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
-              _modeToggle(),
+              _modeToggle(l10n),
               const SizedBox(height: 20),
-              Expanded(child: _same ? _sameMode() : _perSetMode()),
-              PrimaryButton('Guardar ejercicio', onPressed: _save),
+              Expanded(child: _same ? _sameMode(l10n) : _perSetMode(l10n)),
+              PrimaryButton(l10n.saveExercise, onPressed: _save),
             ],
           ),
         ),
@@ -330,7 +435,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
     );
   }
 
-  Widget _modeToggle() => Container(
+  Widget _modeToggle(AppLocalizations l10n) => Container(
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
       color: GymColors.tarjeta,
@@ -339,8 +444,8 @@ class _SeriesScreenState extends State<SeriesScreen> {
     child: Row(
       children: [
         for (final (label, same) in [
-          ('Serie por serie', false),
-          ('Igual para todas', true),
+          (l10n.modePerSet, false),
+          (l10n.modeSameForAll, true),
         ])
           Expanded(
             child: Semantics(
@@ -377,45 +482,49 @@ class _SeriesScreenState extends State<SeriesScreen> {
     ),
   );
 
-  Widget _perSetMode() => ListView(
+  Widget _perSetMode(AppLocalizations l10n) => ListView(
     children: [
       Row(
         children: [
-          const SizedBox(width: 52, child: Text('Serie', style: mutedStyle)),
+          SizedBox(
+            width: 52,
+            child: Text(l10n.setColumnHeader, style: mutedStyle),
+          ),
           const SizedBox(width: 8),
-          const Expanded(child: Text('Reps', style: mutedStyle)),
+          Expanded(child: Text(l10n.repsColumnHeader, style: mutedStyle)),
           if (_hasWeight) ...[
             const SizedBox(width: 8),
-            Expanded(child: Text('Peso (${_unit.name})', style: mutedStyle)),
+            Expanded(
+              child: Text(
+                l10n.weightColumnHeader(_unit.name),
+                style: mutedStyle,
+              ),
+            ),
           ],
           const SizedBox(width: 48),
         ],
       ),
       const SizedBox(height: 8),
-      for (var i = 0; i < _rows.length; i++) _rowTile(i, _rows[i]),
+      for (var i = 0; i < _rows.length; i++) _rowTile(i, _rows[i], l10n),
       if (_rows.any((r) => r.error))
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-            'Revisa las series en rojo: $_limitsText',
+            l10n.checkRedSetsError(_limitsText(l10n)),
             style: const TextStyle(color: Colors.redAccent, fontSize: 14),
           ),
         ),
       const SizedBox(height: 12),
       OutlineAccentButton(
-        '+ Agregar serie',
+        l10n.addSetButton,
         onPressed: _addingRow ? null : _addRow,
       ),
       const SizedBox(height: 16),
-      const Text(
-        'Tip: usa "Igual para todas" para llenar todas las series con '
-        'las mismas reps y peso en un paso.',
-        style: mutedStyle,
-      ),
+      Text(l10n.sameForAllTip, style: mutedStyle),
     ],
   );
 
-  Widget _rowTile(int i, _Row r) => Padding(
+  Widget _rowTile(int i, _Row r, AppLocalizations l10n) => Padding(
     key: ObjectKey(r),
     padding: const EdgeInsets.only(bottom: 10),
     child: Row(
@@ -440,7 +549,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
         Expanded(
           child: _field(
             r.reps,
-            'Repeticiones de la serie ${i + 1}',
+            l10n.repsOfSetLabel(i + 1),
             r.error,
             false,
             () => _saveRow(r),
@@ -451,7 +560,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
           Expanded(
             child: _field(
               r.weight,
-              'Peso de la serie ${i + 1}',
+              l10n.weightOfSetLabel(i + 1),
               r.error,
               true,
               () => _saveRow(r),
@@ -459,7 +568,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
           ),
         ],
         IconButton(
-          tooltip: 'Quitar serie ${i + 1}',
+          tooltip: l10n.removeSetTooltip(i + 1),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(Icons.close, color: GymColors.textoTenue),
           onPressed: () => _removeRow(r),
@@ -508,25 +617,30 @@ class _SeriesScreenState extends State<SeriesScreen> {
     ),
   );
 
-  Widget _sameMode() {
+  Widget _sameMode(AppLocalizations l10n) {
     final n = _nVal, reps = parseReps(_reps.text);
     final w = parseWeight(_weight.text, _unit);
     final valid = n != null && reps != null && (!_hasWeight || w != null);
     final summary = !valid
-        ? 'Revisa los valores: $_limitsText'
-        : 'Se registrarán $n ${n == 1 ? 'serie' : 'series'} de $reps '
-              '${reps == 1 ? 'repetición' : 'repeticiones'}'
-              '${_hasWeight ? ' con ${numText(w!)} ${_unit.name}' : ''}. '
-              'Después puedes editar cada serie.';
+        ? l10n.checkValuesError(_limitsText(l10n))
+        : _hasWeight
+        ? l10n.sameModeSummaryWithWeight(
+            l10n.setCount(n),
+            l10n.repCount(reps),
+            numText(w!),
+            _unit.name,
+          )
+        : l10n.sameModeSummaryNoWeight(l10n.setCount(n), l10n.repCount(reps));
     return ListView(
       children: [
-        _stepper('Series', _n, 1, 1, maxReps, n == null),
+        _stepper(l10n, l10n.setsLabel, _n, 1, 1, maxReps, n == null),
         const SizedBox(height: 12),
-        _stepper('Repeticiones', _reps, 1, 1, maxReps, reps == null),
+        _stepper(l10n, l10n.repsLabel, _reps, 1, 1, maxReps, reps == null),
         if (_hasWeight) ...[
           const SizedBox(height: 12),
           _stepper(
-            'Peso (${_unit.name})',
+            l10n,
+            l10n.weightColumnHeader(_unit.name),
             _weight,
             2.5,
             0,
@@ -541,6 +655,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
   }
 
   Widget _stepper(
+    AppLocalizations l10n,
     String label,
     TextEditingController c,
     num step,
@@ -563,7 +678,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
         ),
         _roundButton(
           Icons.remove,
-          'Menos $label',
+          l10n.lessLabel(label),
           GymColors.tarjeta2,
           GymColors.texto,
           () => _step(c, -step, min: min, max: max),
@@ -597,7 +712,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
         ),
         _roundButton(
           Icons.add,
-          'Más $label',
+          l10n.moreLabel(label),
           GymColors.acento,
           GymColors.sobreAcento,
           () => _step(c, step, min: min, max: max),

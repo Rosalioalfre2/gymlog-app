@@ -11,6 +11,7 @@ import 'features/settings/app_prefs.dart';
 import 'features/settings/app_scope.dart';
 import 'features/workout/workout_scope.dart';
 import 'features/workout/workout_store.dart';
+import 'l10n/l10n.dart';
 import 'theme.dart';
 
 /// Raíz de la app. Al restaurar un respaldo: [suspend] desmonta las pantallas
@@ -119,16 +120,20 @@ class _AppRootState extends State<AppRoot> {
   @override
   Widget build(BuildContext context) {
     if (_restoring) {
+      final l10n = l10nFor(widget.prefs.language);
       return MaterialApp(
         theme: buildTheme(),
-        home: const Scaffold(
+        locale: widget.prefs.locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
           body: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 16),
-                Text('Restaurando…'),
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(l10n.restoring),
               ],
             ),
           ),

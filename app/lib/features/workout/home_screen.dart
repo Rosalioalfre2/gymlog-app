@@ -4,21 +4,37 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/database.dart';
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
+import '../catalog/cardio_activities.dart';
+import '../settings/app_scope.dart';
 import 'sets.dart';
 import 'widgets.dart';
 import 'workout_scope.dart';
 import 'workout_store.dart';
+
+class _RecentEntry {
+  _RecentEntry.workout(this.workout)
+    : activity = null,
+      sortTime = workout!.workout.finishedAt ?? workout.workout.date;
+  _RecentEntry.activity(this.activity)
+    : workout = null,
+      sortTime = activity!.createdAt;
+
+  final WorkoutSummary? workout;
+  final ActivityLog? activity;
+  final DateTime sortTime;
+}
 
 class _HomeData {
   _HomeData(this.profile, this.gym, this.pending, this.recent, this.week);
   final Profile? profile;
   final Gym gym;
   final Workout? pending;
-  final List<WorkoutSummary> recent;
+  final List<_RecentEntry> recent;
 
-  /// Series por día, lunes (0) a domingo (6), más días entrenados de la semana.
-  final ({List<int> sets, int workouts}) week;
+  /// Series por día, días con cardio y total de días entrenados de la semana.
+  final ({List<int> sets, List<bool> cardio, int workouts}) week;
 }
 
 class HomeScreen extends StatefulWidget {
@@ -32,21 +48,25 @@ class _HomeScreenState extends State<HomeScreen> {
   WorkoutStore? _store;
   Future<_HomeData>? _data;
   bool _wasVisible = true;
+  String _lang = 'es';
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final s = WorkoutScope.of(context).store;
+    final lang = langOf(context);
     // La pestaña vive en un IndexedStack: al volver a mostrarse TickerMode
     // pasa de false a true; se recarga para ver cambios de perfil, etc.
     final visible = TickerMode.valuesOf(context).enabled;
     final reshown = visible && !_wasVisible && _store != null;
+    final langChanged = lang != _lang && _store != null;
     _wasVisible = visible;
+    _lang = lang;
     if (s != _store) {
       _store?.changes.removeListener(_reload);
       _store = s..changes.addListener(_reload);
       _data = _load();
-    } else if (reshown) {
+    } else if (reshown || langChanged) {
       _data = _load();
     }
   }
@@ -69,17 +89,37 @@ class _HomeScreenState extends State<HomeScreen> {
     final now = DateTime.now();
     final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
     final days = List.filled(7, 0);
+    final cardioDays = List.filled(7, false);
     final weekWorkouts = await s.since(monday);
     for (final w in weekWorkouts) {
       final i = daysBetween(monday, w.date);
       if (i >= 0 && i < 7) days[i] += (await s.summary(w)).sets;
     }
+    final weekActivities = await s.activities.since(monday);
+    for (final a in weekActivities) {
+      final i = daysBetween(monday, a.day);
+      if (i >= 0 && i < 7) cardioDays[i] = true;
+    }
+    var trainedDays = 0;
+    for (var i = 0; i < 7; i++) {
+      if (days[i] > 0 || cardioDays[i]) trainedDays++;
+    }
+    final recentWorkouts = [
+      for (final w in await s.lastFinished(3))
+        _RecentEntry.workout(await s.summary(w, lang: _lang)),
+    ];
+    final recentActivities = [
+      for (final a in await s.activities.recent(limit: 3))
+        _RecentEntry.activity(a),
+    ];
+    final recent = [...recentWorkouts, ...recentActivities]
+      ..sort((a, b) => b.sortTime.compareTo(a.sortTime));
     return _HomeData(
       await s.profile.get(),
       await s.activeGym(),
       await s.unfinished(),
-      [for (final w in await s.lastFinished(2)) await s.summary(w)],
-      (sets: days, workouts: days.where((n) => n > 0).length),
+      recent.take(3).toList(),
+      (sets: days, cardio: cardioDays, workouts: trainedDays),
     );
   }
 
@@ -96,6 +136,8 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _body(BuildContext context, _HomeData d) {
+    final l10n = l10nOf(context);
+    final lang = langOf(context);
     final name = d.profile?.name.trim() ?? '';
     final now = DateTime.now();
     return ListView(
@@ -105,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Expanded(
               child: Text(
-                name.isEmpty ? 'Hola' : 'Hola, $name',
+                name.isEmpty ? l10n.hello : l10n.helloName(name),
                 style: titleStyle,
               ),
             ),
@@ -145,8 +187,9 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    'Entrenamiento en curso · '
-                    '${relativeDay(d.pending!.date, now)}',
+                    l10n.workoutInProgress(
+                      relativeDay(d.pending!.date, now, lang: lang),
+                    ),
                     style: const TextStyle(
                       color: GymColors.texto,
                       fontWeight: FontWeight.w700,
@@ -154,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 LinkButton(
-                  'Continuar',
+                  l10n.continueAction,
                   onPressed: () => context.push('/entreno/${d.pending!.id}'),
                 ),
               ],
@@ -164,7 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
         Semantics(
           button: true,
-          label: 'Registrar entrenamiento',
+          label: l10n.logWorkout,
           excludeSemantics: true,
           child: Material(
             color: GymColors.acento,
@@ -172,8 +215,11 @@ class _HomeScreenState extends State<HomeScreen> {
             child: InkWell(
               borderRadius: BorderRadius.circular(28),
               onTap: () => context.push('/entreno/nuevo'),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 32,
+                ),
                 child: SizedBox(
                   width: double.infinity,
                   child: Column(
@@ -181,17 +227,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Registrar entrenamiento',
-                        style: TextStyle(
+                        l10n.logWorkout,
+                        style: const TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w700,
                           color: GymColors.sobreAcento,
                         ),
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       Text(
-                        'Elige día y horario para empezar',
-                        style: TextStyle(
+                        l10n.logWorkoutSubtitle,
+                        style: const TextStyle(
                           fontSize: 14,
                           color: GymColors.sobreAcento,
                         ),
@@ -204,9 +250,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 28),
-        const Text(
-          'Últimos entrenamientos',
-          style: TextStyle(
+        Text(
+          l10n.recentWorkouts,
+          style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
             color: GymColors.texto,
@@ -214,37 +260,66 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 12),
         if (d.recent.isEmpty)
-          const GymCard(
-            child: Text('Aún no hay entrenamientos', style: mutedStyle),
-          ),
-        for (final r in d.recent)
+          GymCard(child: Text(l10n.noWorkoutsYet, style: mutedStyle)),
+        for (final entry in d.recent)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: GymCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${relativeDay(r.workout.date, now)} · '
-                    '${slotLabels[r.workout.timeSlot]!.$1}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: GymColors.texto,
+            child: entry.workout != null
+                ? GymCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${relativeDay(entry.workout!.workout.date, now, lang: lang)} · '
+                          '${slotLabelFor(entry.workout!.workout.timeSlot, lang: lang).$1}',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: GymColors.texto,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          [
+                            l10n.exerciseCount(entry.workout!.exercises),
+                            l10n.setCount(entry.workout!.sets),
+                            if (entry.workout!.muscles.isNotEmpty)
+                              entry.workout!.muscles.join(', '),
+                          ].join(' · '),
+                          style: mutedStyle,
+                        ),
+                      ],
+                    ),
+                  )
+                : GymCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${relativeDay(entry.activity!.day, now, lang: lang)} · '
+                          '${cardioActivityName(entry.activity!.activityId, lang: lang)}',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: GymColors.texto,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          formatActivitySummary(
+                            entry.activity!,
+                            unit:
+                                AppScope.maybeOf(
+                                  context,
+                                )?.prefs.preferredUnit ??
+                                d.gym.unit,
+                            lang: lang,
+                          ),
+                          style: mutedStyle,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    [
-                      '${r.exercises} ${r.exercises == 1 ? 'ejercicio' : 'ejercicios'}',
-                      '${r.sets} ${r.sets == 1 ? 'serie' : 'series'}',
-                      if (r.muscles.isNotEmpty) r.muscles.join(', '),
-                    ].join(' · '),
-                    style: mutedStyle,
-                  ),
-                ],
-              ),
-            ),
           ),
         const SizedBox(height: 4),
         _WeekCard(week: d.week, today: now.weekday - 1),
@@ -263,7 +338,7 @@ class _Avatar extends StatelessWidget {
     final file = photoPath == null ? null : File(photoPath!);
     final hasPhoto = file != null && file.existsSync();
     return Semantics(
-      label: 'Perfil',
+      label: l10nOf(context).profileSemantic,
       child: CircleAvatar(
         radius: 24,
         backgroundColor: GymColors.acento,
@@ -283,20 +358,22 @@ class _Avatar extends StatelessWidget {
 
 class _WeekCard extends StatelessWidget {
   const _WeekCard({required this.week, required this.today});
-  final ({List<int> sets, int workouts}) week;
+  final ({List<int> sets, List<bool> cardio, int workouts}) week;
   final int today;
 
-  /// Nivel por series del día: 0, 1–9, 10–19, 20+.
-  static int level(int sets) => sets == 0
-      ? 0
-      : sets < 10
-      ? 1
-      : sets < 20
-      ? 2
-      : 3;
+  /// Nivel por series del día: 0, 1–9, 10–19, 20+. Con cardio sin series = 1.
+  static int level(int sets, {bool hasCardio = false}) => sets > 0
+      ? (sets < 10
+            ? 1
+            : sets < 20
+            ? 2
+            : 3)
+      : (hasCardio ? 1 : 0);
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
+    final letters = weekdayLettersFor(langOf(context));
     const shades = [
       GymColors.fondo,
       Color(0xFF3D4D12),
@@ -311,9 +388,7 @@ class _WeekCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  week.workouts == 1
-                      ? '1 entreno esta semana'
-                      : '${week.workouts} entrenos esta semana',
+                  l10n.workoutsThisWeek(week.workouts),
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     color: GymColors.texto,
@@ -321,7 +396,7 @@ class _WeekCard extends StatelessWidget {
                 ),
               ),
               LinkButton(
-                'Ver reporte ›',
+                l10n.viewReportArrow,
                 onPressed: () => context.push('/reporte'),
               ),
             ],
@@ -332,7 +407,7 @@ class _WeekCard extends StatelessWidget {
               for (var i = 0; i < 7; i++)
                 Expanded(
                   child: Semantics(
-                    label: '${'LMXJVSD'[i]}: ${week.sets[i]} series',
+                    label: l10n.daySetsSemantic(letters[i], week.sets[i]),
                     excludeSemantics: true,
                     child: Column(
                       children: [
@@ -340,7 +415,10 @@ class _WeekCard extends StatelessWidget {
                           height: 40,
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           decoration: BoxDecoration(
-                            color: shades[level(week.sets[i])],
+                            color: shades[level(
+                              week.sets[i],
+                              hasCardio: week.cardio[i],
+                            )],
                             borderRadius: BorderRadius.circular(10),
                             border: i == today
                                 ? Border.all(
@@ -352,7 +430,7 @@ class _WeekCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'LMXJVSD'[i],
+                          letters[i],
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: i == today

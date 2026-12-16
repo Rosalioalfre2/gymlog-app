@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../data/database.dart';
 import '../../data/repositories.dart';
+import '../../l10n/l10n.dart';
 import '../report/report_logic.dart';
 import '../settings/app_prefs.dart';
 import 'share_data.dart';
@@ -16,6 +17,8 @@ class DbShareDataSource implements ShareDataSource {
   final DateTime Function() _now;
 
   static const _day = "strftime('%Y-%m-%d', w.date, 'unixepoch', 'localtime')";
+  static const _activityDay =
+      "strftime('%Y-%m-%d', day, 'unixepoch', 'localtime')";
   static const _joins =
       'FROM workout w '
       'JOIN workout_exercise we ON we.workout_id = w.id '
@@ -44,6 +47,7 @@ class DbShareDataSource implements ShareDataSource {
       db.workoutExercises,
       db.setEntries,
       db.exercises,
+      db.activityLogs,
     };
 
     final perDay = await db
@@ -55,6 +59,20 @@ class DbShareDataSource implements ShareDataSource {
         .get();
     final allDays = await db
         .customSelect('SELECT DISTINCT $_day AS d $_joins', readsFrom: reads)
+        .get();
+    final activityDaysPeriod = await db
+        .customSelect(
+          'SELECT DISTINCT $_activityDay AS d FROM activity_logs '
+          'WHERE day >= ? AND day < ?',
+          variables: range,
+          readsFrom: {db.activityLogs},
+        )
+        .get();
+    final allActivityDays = await db
+        .customSelect(
+          'SELECT DISTINCT $_activityDay AS d FROM activity_logs',
+          readsFrom: {db.activityLogs},
+        )
         .get();
     final groups = await db
         .customSelect(
@@ -79,6 +97,9 @@ class DbShareDataSource implements ShareDataSource {
       for (final x in perDay)
         DateTime.parse(x.read<String>('d')): x.read<int>('n'),
     };
+    final cardioDays = <DateTime>{
+      for (final x in activityDaysPeriod) DateTime.parse(x.read<String>('d')),
+    };
     final byGroup = <String, int>{};
     for (final g in groups) {
       final k = muscleGroupOf(g.read<String>('m'));
@@ -90,7 +111,10 @@ class DbShareDataSource implements ShareDataSource {
       !d.isAfter(today);
       d = DateTime(d.year, d.month, d.day + 1)
     ) {
-      niveles.add(heatLevel(setsByDay[d] ?? 0));
+      final sets = setsByDay[d] ?? 0;
+      niveles.add(
+        sets > 0 ? heatLevel(sets) : (cardioDays.contains(d) ? 1 : 0),
+      );
     }
 
     final profile = await ProfileRepository(db).get();
@@ -98,9 +122,10 @@ class DbShareDataSource implements ShareDataSource {
     final gym = gymId == null ? null : await GymRepository(db).byId(gymId);
 
     return ShareData(
-      entrenos: setsByDay.length,
+      entrenos: {...setsByDay.keys, ...cardioDays}.length,
       rachaDias: currentStreak({
         for (final x in allDays) DateTime.parse(x.read<String>('d')),
+        for (final x in allActivityDays) DateTime.parse(x.read<String>('d')),
       }, today),
       seriesTotales: setsByDay.values.fold(0, (a, b) => a + b),
       niveles: niveles,
@@ -112,8 +137,9 @@ class DbShareDataSource implements ShareDataSource {
         for (final m in muscleShares(byGroup)) ShareMuscle(m.name, m.percent),
       ],
       etiquetaPeriodo: switch (period) {
-        SharePeriod.mes => monthTitle(today),
-        _ => period.label,
+        SharePeriod.mes => monthTitle(today, lang: prefs.language),
+        SharePeriod.semana => l10nFor(prefs.language).periodThisWeek,
+        SharePeriod.noventaDias => l10nFor(prefs.language).periodLast90Days,
       },
       nombre: profile?.name ?? '',
       fotoPath: profile?.photoPath,

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/database.dart';
 import '../../data/repositories.dart';
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
 import '../../units.dart';
 import 'app_scope.dart';
@@ -46,20 +47,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final prefs = AppScope.of(context).prefs;
     final name = _profile?.name ?? '';
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          const Text(
-            'Ajustes',
-            style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
+          Text(
+            l10n.settingsTitle,
+            style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 16),
           _Card(
             onTap: () => _go('/perfil'),
-            label: 'Editar nombre y foto',
+            label: l10n.editNameAndPhoto,
             child: Row(
               children: [
                 ProfileAvatar(name: name, photoPath: _profile?.photoPath),
@@ -69,15 +71,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        name.isEmpty ? 'Tu perfil' : name,
+                        name.isEmpty ? l10n.yourProfile : name,
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const Text(
-                        'Editar nombre y foto',
-                        style: TextStyle(color: GymColors.textoTenue),
+                      Text(
+                        l10n.editNameAndPhoto,
+                        style: const TextStyle(color: GymColors.textoTenue),
                       ),
                     ],
                   ),
@@ -87,7 +89,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          const _Label('Unidad preferida'),
+          _Label(l10n.languageLabel),
+          ListenableBuilder(
+            listenable: prefs,
+            builder: (_, _) => Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: GymColors.tarjeta,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                children: [
+                  for (final (code, text) in [
+                    ('es', l10n.languageSpanish),
+                    ('en', l10n.languageEnglish),
+                  ])
+                    Expanded(
+                      child: _UnitOption(
+                        text,
+                        prefs.language == code,
+                        () => prefs.setLanguage(code),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+              l10n.languageHint,
+              style: const TextStyle(color: GymColors.textoTenue, fontSize: 13),
+            ),
+          ),
+          const SizedBox(height: 20),
+          _Label(l10n.preferredUnitLabel),
           ListenableBuilder(
             listenable: prefs,
             builder: (_, _) => Container(
@@ -99,8 +135,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Row(
                 children: [
                   for (final (u, text) in [
-                    (WeightUnit.kg, 'Kilogramos (kg)'),
-                    (WeightUnit.lb, 'Libras (lb)'),
+                    (WeightUnit.kg, l10n.unitKilograms),
+                    (WeightUnit.lb, l10n.unitPounds),
                   ])
                     Expanded(
                       child: _UnitOption(
@@ -113,23 +149,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
             child: Text(
-              'Se usa para Progreso y Reporte. Cada gimnasio guarda además su propia unidad para registrar.',
-              style: TextStyle(color: GymColors.textoTenue, fontSize: 13),
+              l10n.preferredUnitHint,
+              style: const TextStyle(color: GymColors.textoTenue, fontSize: 13),
+            ),
+          ),
+          const SizedBox(height: 20),
+          _Label(l10n.bodyMeasurementsUnitLabel),
+          ListenableBuilder(
+            listenable: prefs,
+            builder: (_, _) => Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: GymColors.tarjeta,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                children: [
+                  for (final (u, text) in [
+                    (MeasurementUnit.cm, l10n.unitCentimeters),
+                    (MeasurementUnit.inch, l10n.unitInches),
+                  ])
+                    Expanded(
+                      child: _UnitOption(
+                        text,
+                        prefs.measurementUnit == u,
+                        () => prefs.setMeasurementUnit(u),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+              l10n.bodyMeasurementsUnitHint,
+              style: const TextStyle(color: GymColors.textoTenue, fontSize: 13),
             ),
           ),
           const SizedBox(height: 16),
           _Card(
             onTap: () => _go('/gimnasios'),
-            label: 'Mis gimnasios',
+            label: l10n.myGyms,
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Mis gimnasios',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    l10n.myGyms,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 Text(

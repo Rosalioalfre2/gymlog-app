@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
+import '../catalog/catalog_data.dart' show exerciseNameFor, muscleGroupLabel;
 import '../settings/profile_avatar.dart';
 import '../../units.dart';
 import 'share_data.dart';
@@ -35,6 +37,8 @@ class ShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
+    final lang = langOf(context);
     final nombre = data.nombre.trim();
     final perfil = options.perfil;
     final gym = options.gimnasio ? data.gimnasio?.trim() : null;
@@ -52,12 +56,16 @@ class ShareCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _header(nombre, perfil),
-            if (options.racha) ...[const SizedBox(height: 12), _stats()],
+            if (options.racha) ...[const SizedBox(height: 12), _stats(l10n)],
             const SizedBox(height: 12),
-            Expanded(child: _grande && _hayMusculos ? _muscles() : _middle()),
+            Expanded(
+              child: _grande && _hayMusculos
+                  ? _muscles(l10n, lang)
+                  : _middle(l10n, lang),
+            ),
             if (!_grande && _hayMusculos) ...[
               const SizedBox(height: 12),
-              _muscles(),
+              _muscles(l10n, lang),
             ],
             const SizedBox(height: 12),
             Row(
@@ -112,7 +120,7 @@ class ShareCard extends StatelessWidget {
     );
   }
 
-  Widget _stats() {
+  Widget _stats(AppLocalizations l10n) {
     final size = _grande ? 36.0 : 26.0;
     final pad = _grande ? 14.0 : 8.0;
     Widget cell(String v, String l, {bool accent = false}) => Expanded(
@@ -147,27 +155,27 @@ class ShareCard extends StatelessWidget {
     );
     return Row(
       children: [
-        cell('${data.entrenos}', 'Entrenos', accent: true),
+        cell('${data.entrenos}', l10n.statWorkouts, accent: true),
         const SizedBox(width: 8),
-        cell(data.rachaDias == 1 ? '1 día' : '${data.rachaDias} días', 'Racha'),
+        cell(l10n.dayCount(data.rachaDias), l10n.statStreakShort),
         const SizedBox(width: 8),
-        cell('${data.seriesTotales}', 'Series'),
+        cell('${data.seriesTotales}', l10n.statSets),
       ],
     );
   }
 
-  Widget _middle() {
+  Widget _middle(AppLocalizations l10n, String lang) {
     final cal = options.calendario;
     if (_historia) {
       return Column(
         children: [
-          if (cal) Expanded(child: Center(child: _calendar())),
+          if (cal) Expanded(child: Center(child: _calendar(l10n))),
           if (_hayRecords) ...[
             if (cal) const SizedBox(height: 12),
             if (cal)
-              _records(columns: 1)
+              _records(l10n, lang, columns: 1)
             else
-              Expanded(child: _records(columns: 1)),
+              Expanded(child: _records(l10n, lang, columns: 1)),
           ],
         ],
       );
@@ -175,7 +183,7 @@ class ShareCard extends StatelessWidget {
     if (cal && _hayRecords) {
       return Row(
         children: [
-          Expanded(child: _calendar()),
+          Expanded(child: _calendar(l10n)),
           const SizedBox(width: 16),
           Expanded(
             child: FittedBox(
@@ -183,19 +191,19 @@ class ShareCard extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: SizedBox(
                 width: (shareCardWidth - 40 - 16) / 2,
-                child: _records(columns: 1),
+                child: _records(l10n, lang, columns: 1),
               ),
             ),
           ),
         ],
       );
     }
-    if (cal) return Center(child: _calendar());
-    if (_hayRecords) return _records(columns: 2);
+    if (cal) return Center(child: _calendar(l10n));
+    if (_hayRecords) return _records(l10n, lang, columns: 2);
     return const SizedBox.shrink();
   }
 
-  Widget _calendar() => LayoutBuilder(
+  Widget _calendar(AppLocalizations l10n) => LayoutBuilder(
     builder: (context, c) {
       final n = data.niveles.length;
       final cols = n > 35 ? (n / 7).ceil() : 7;
@@ -207,7 +215,7 @@ class ShareCard extends StatelessWidget {
         cols == 7 ? (_historia ? 46.0 : 34.0) : (_historia ? 22.0 : 18.0),
       ].reduce((a, b) => a < b ? a : b).clamp(2.0, 60.0);
       return Semantics(
-        label: 'Calendario de calor',
+        label: l10n.toggleHeatCalendar,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -246,14 +254,14 @@ class ShareCard extends StatelessWidget {
     },
   );
 
-  Widget _records({required int columns}) {
+  Widget _records(AppLocalizations l10n, String lang, {required int columns}) {
     final list = data.records.take(3).toList();
-    final titulo = const Text(
-      'Récords',
-      style: TextStyle(fontSize: 12, color: GymColors.textoTenue),
+    final titulo = Text(
+      l10n.recordsTitle,
+      style: const TextStyle(fontSize: 12, color: GymColors.textoTenue),
     );
     Widget nombre(ShareRecord r) => Text(
-      r.ejercicio,
+      exerciseNameFor(r.ejercicio, lang: lang),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontSize: 13),
@@ -322,15 +330,15 @@ class ShareCard extends StatelessWidget {
     );
   }
 
-  Widget _muscles() {
+  Widget _muscles(AppLocalizations l10n, String lang) {
     final m = data.musculos.take(4).toList();
     if (_grande) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Músculos más trabajados',
-            style: TextStyle(fontSize: 13, color: GymColors.textoTenue),
+          Text(
+            l10n.mostWorkedMuscles,
+            style: const TextStyle(fontSize: 13, color: GymColors.textoTenue),
           ),
           Expanded(
             child: Column(
@@ -342,7 +350,7 @@ class ShareCard extends StatelessWidget {
                       SizedBox(
                         width: 72,
                         child: Text(
-                          x.grupo,
+                          muscleGroupLabel(x.grupo, lang: lang),
                           style: const TextStyle(fontSize: 14),
                         ),
                       ),
@@ -403,7 +411,7 @@ class ShareCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    '${x.grupo} ${x.porcentaje}%',
+                    '${muscleGroupLabel(x.grupo, lang: lang)} ${x.porcentaje}%',
                     style: const TextStyle(
                       fontSize: 11,
                       color: GymColors.textoTenue,

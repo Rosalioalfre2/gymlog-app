@@ -115,8 +115,12 @@ void main() {
   });
 
   testWidgets(
-    'ajustes: perfil, unidad preferida, gimnasios y hueco de respaldo',
+    'ajustes: perfil, unidad preferida, medidas, gimnasios y hueco de respaldo',
     (t) async {
+      t.view.physicalSize = const Size(800, 1800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+
       await t.runAsync(() async {
         await ProfileRepository(db).save('Carlos');
         await GymRepository(db).add('A', WeightUnit.kg);
@@ -150,6 +154,10 @@ void main() {
       await t.tap(find.text('Libras (lb)'));
       await t.pump();
       expect(prefs.preferredUnit, WeightUnit.lb);
+
+      await t.tap(find.text('Pulgadas (in)'));
+      await t.pump();
+      expect(prefs.measurementUnit, MeasurementUnit.inch);
 
       await t.tap(find.text('Mis gimnasios'));
       await t.pumpAndSettle();

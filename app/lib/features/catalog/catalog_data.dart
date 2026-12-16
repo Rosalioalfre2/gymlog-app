@@ -5,12 +5,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/database.dart';
+import '../../l10n/l10n.dart';
 import '../../units.dart';
 import '../workout/sets.dart' show daysBetween;
 
 const catalogAsset = 'assets/catalog/exercises.json';
+const catalogEsAsset = 'assets/catalog/exercises.es.json';
 
+/// Claves canónicas de grupos musculares (se guardan así en ejercicios propios).
 const muscleGroups = ['Brazo', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Core'];
+
+const _muscleGroupLabelsEn = {
+  'Brazo': 'Arms',
+  'Pierna': 'Legs',
+  'Pecho': 'Chest',
+  'Espalda': 'Back',
+  'Hombro': 'Shoulders',
+  'Core': 'Core',
+  'Otros': 'Other',
+};
+
+/// Nombre visible de un grupo muscular en el idioma elegido.
+String muscleGroupLabel(String group, {String lang = 'es'}) =>
+    lang == 'en' ? (_muscleGroupLabelsEn[group] ?? group) : group;
 
 const groupIcons = {
   'Brazo': Icons.fitness_center,
@@ -28,34 +45,49 @@ const kindLabels = {
   ExerciseKind.bodyweight: 'Peso corporal',
 };
 
-/// Músculo del catálogo (inglés, en la BD) -> (etiqueta en español, grupo).
-/// Los ejercicios propios guardan directamente el nombre del grupo.
+const _kindLabelsEn = {
+  ExerciseKind.machine: 'Machine',
+  ExerciseKind.freeWeight: 'Dumbbell / barbell',
+  ExerciseKind.cable: 'Cable',
+  ExerciseKind.bodyweight: 'Bodyweight',
+};
+
+/// Etiqueta del tipo de ejercicio en el idioma elegido.
+String kindLabel(ExerciseKind kind, {String lang = 'es'}) =>
+    (lang == 'en' ? _kindLabelsEn[kind] : kindLabels[kind])!;
+
+/// Músculo del catálogo (inglés, en la BD) -> (etiqueta es, etiqueta en, grupo).
+/// Los ejercicios propios guardan directamente la clave del grupo.
 const _muscles = {
-  'abdominals': ('Abdominales', 'Core'),
-  'abductors': ('Abductores', 'Pierna'),
-  'adductors': ('Aductores', 'Pierna'),
-  'biceps': ('Bíceps', 'Brazo'),
-  'calves': ('Pantorrillas', 'Pierna'),
-  'chest': ('Pecho', 'Pecho'),
-  'forearms': ('Antebrazos', 'Brazo'),
-  'glutes': ('Glúteos', 'Pierna'),
-  'hamstrings': ('Isquios', 'Pierna'),
-  'lats': ('Dorsales', 'Espalda'),
-  'lower back': ('Lumbar', 'Espalda'),
-  'middle back': ('Espalda media', 'Espalda'),
-  'neck': ('Cuello', 'Hombro'),
-  'quadriceps': ('Cuádriceps', 'Pierna'),
-  'shoulders': ('Hombros', 'Hombro'),
-  'traps': ('Trapecios', 'Espalda'),
-  'triceps': ('Tríceps', 'Brazo'),
+  'abdominals': ('Abdominales', 'Abdominals', 'Core'),
+  'abductors': ('Abductores', 'Abductors', 'Pierna'),
+  'adductors': ('Aductores', 'Adductors', 'Pierna'),
+  'biceps': ('Bíceps', 'Biceps', 'Brazo'),
+  'calves': ('Pantorrillas', 'Calves', 'Pierna'),
+  'chest': ('Pecho', 'Chest', 'Pecho'),
+  'forearms': ('Antebrazos', 'Forearms', 'Brazo'),
+  'glutes': ('Glúteos', 'Glutes', 'Pierna'),
+  'hamstrings': ('Isquios', 'Hamstrings', 'Pierna'),
+  'lats': ('Dorsales', 'Lats', 'Espalda'),
+  'lower back': ('Lumbar', 'Lower back', 'Espalda'),
+  'middle back': ('Espalda media', 'Middle back', 'Espalda'),
+  'neck': ('Cuello', 'Neck', 'Hombro'),
+  'quadriceps': ('Cuádriceps', 'Quadriceps', 'Pierna'),
+  'shoulders': ('Hombros', 'Shoulders', 'Hombro'),
+  'traps': ('Trapecios', 'Traps', 'Espalda'),
+  'triceps': ('Tríceps', 'Triceps', 'Brazo'),
 };
 
 List<String> splitMuscles(String s) => s.isEmpty ? const [] : s.split(',');
 
-String muscleLabel(String m) => _muscles[m]?.$1 ?? m;
+String muscleLabel(String m, {String lang = 'es'}) {
+  final entry = _muscles[m];
+  if (entry != null) return lang == 'en' ? entry.$2 : entry.$1;
+  return muscleGroupLabel(m, lang: lang);
+}
 
 String? groupOfMuscle(String m) =>
-    _muscles[m]?.$2 ?? (muscleGroups.contains(m) ? m : null);
+    _muscles[m]?.$3 ?? (muscleGroups.contains(m) ? m : null);
 
 extension ExerciseView on Exercise {
   Set<String> get groups => {
@@ -63,10 +95,54 @@ extension ExerciseView on Exercise {
   };
 
   /// Línea tipo "Cuádriceps · Glúteos · Máquina".
-  String get subtitle => [
-    for (final m in splitMuscles(primaryMuscles)) muscleLabel(m),
-    kindLabels[kind]!,
+  String subtitleFor(String lang) => [
+    for (final m in splitMuscles(primaryMuscles)) muscleLabel(m, lang: lang),
+    kindLabel(kind, lang: lang),
   ].join(' · ');
+
+  String get subtitle => subtitleFor('es');
+}
+
+/// Músculo primario principal de un ejercicio (el primero de [primaryMuscles]),
+/// o null si no tiene ninguno registrado.
+String? primaryMuscleOf(Exercise e) {
+  for (final m in splitMuscles(e.primaryMuscles)) {
+    final t = m.trim();
+    if (t.isNotEmpty) return t;
+  }
+  return null;
+}
+
+/// Dos ejercicios son equivalentes si son distintos y comparten el mismo
+/// músculo primario y el mismo tipo de equipo (`kind` del catálogo:
+/// freeWeight, bodyweight, cable o machine).
+bool isEquivalentExercise(Exercise a, Exercise b) {
+  if (a.id == b.id) return false;
+  if (a.kind != b.kind) return false;
+  final pa = primaryMuscleOf(a);
+  final pb = primaryMuscleOf(b);
+  if (pa == null || pb == null) return false;
+  return fold(pa) == fold(pb);
+}
+
+/// Devuelve los ejercicios equivalentes a [current] ordenados alfabéticamente
+/// según el nombre visible en [lang].
+List<Exercise> equivalentExercises(
+  Exercise current,
+  Iterable<Exercise> all, {
+  String lang = 'es',
+  Map<String, String>? namesEs,
+}) {
+  final out = [
+    for (final e in all)
+      if (isEquivalentExercise(current, e)) e,
+  ];
+  out.sort(
+    (a, b) => fold(
+      exerciseDisplayName(a, lang: lang, namesEs: namesEs),
+    ).compareTo(fold(exerciseDisplayName(b, lang: lang, namesEs: namesEs))),
+  );
+  return out;
 }
 
 /// Minúsculas y sin acentos, para comparar nombres y buscar.
@@ -96,9 +172,26 @@ const _equipmentLabels = {
   'other': 'otro',
 };
 
-/// Etiqueta en español del equipo (o del tipo si el ejercicio no tiene equipo).
-String equipmentLabel(Exercise e) =>
-    _equipmentLabels[e.equipment] ?? kindLabels[e.kind]!;
+const _equipmentLabelsEn = {
+  'barbell': 'barbell',
+  'dumbbell': 'dumbbell',
+  'cable': 'cable pulley',
+  'machine': 'machine',
+  'body only': 'bodyweight',
+  'kettlebells': 'kettlebell',
+  'bands': 'resistance band',
+  'e-z curl bar': 'EZ curl bar',
+  'medicine ball': 'medicine ball',
+  'exercise ball': 'exercise ball',
+  'foam roll': 'foam roller',
+  'other': 'other',
+};
+
+/// Etiqueta del equipo en el idioma elegido (o del tipo si no tiene equipo).
+String equipmentLabel(Exercise e, {String lang = 'es'}) {
+  final map = lang == 'en' ? _equipmentLabelsEn : _equipmentLabels;
+  return map[e.equipment] ?? kindLabel(e.kind, lang: lang);
+}
 
 /// Palabras españolas frecuentes -> término en inglés de los nombres.
 const _nameAliases = {
@@ -118,18 +211,80 @@ const _nameAliases = {
   'encogimiento': 'shrug',
 };
 
-bool _matches(Exercise e, String q) {
+Map<String, String> _cachedNamesEs = const {};
+Future<Map<String, String>>? _namesEsFuture;
+
+/// Carga y cachea el mapa nombre en inglés -> nombre en español del catálogo.
+Future<Map<String, String>> loadExerciseNamesEs({AssetBundle? bundle}) {
+  if (bundle != null) return _readNamesEs(bundle);
+  return _namesEsFuture ??= _readNamesEs(rootBundle).then((m) {
+    _cachedNamesEs = m;
+    return m;
+  });
+}
+
+Future<Map<String, String>> _readNamesEs(AssetBundle bundle) async {
+  final items = await _readAsset(bundle);
+  Map<String, dynamic> byId;
+  try {
+    byId = Map<String, dynamic>.from(
+      jsonDecode(await bundle.loadString(catalogEsAsset)) as Map,
+    );
+  } catch (_) {
+    return const {};
+  }
+  final out = <String, String>{};
+  for (final e in items) {
+    final id = e['id'] as String?;
+    final en = e['name'] as String?;
+    final es = id == null ? null : byId[id] as String?;
+    if (en != null && es != null && es.trim().isNotEmpty) {
+      out[en] = es.trim();
+    }
+  }
+  return out;
+}
+
+/// Nombre visible del ejercicio según el idioma. Los ejercicios propios nunca
+/// se traducen; si falta una traducción en español, cae al nombre en inglés.
+String exerciseDisplayName(
+  Exercise e, {
+  String lang = 'es',
+  Map<String, String>? namesEs,
+}) {
+  if (e.source != ExerciseSource.catalog || lang != 'es') return e.name;
+  final map = namesEs ?? _cachedNamesEs;
+  final translated = map[e.name];
+  return (translated != null && translated.isNotEmpty) ? translated : e.name;
+}
+
+/// Traduce un nombre crudo del catálogo si está en español; si no está en el
+/// mapa (p. ej. ejercicio propio o falta traducción), devuelve [rawName].
+String exerciseNameFor(
+  String rawName, {
+  String lang = 'es',
+  Map<String, String>? namesEs,
+}) {
+  if (lang != 'es') return rawName;
+  final map = namesEs ?? _cachedNamesEs;
+  final translated = map[rawName];
+  return (translated != null && translated.isNotEmpty) ? translated : rawName;
+}
+
+bool _matches(Exercise e, String q, String lang, Map<String, String> namesEs) {
   final name = fold(e.name);
+  final esName = e.source == ExerciseSource.catalog ? namesEs[e.name] : null;
+  final muscles = [
+    ...splitMuscles(e.primaryMuscles),
+    ...splitMuscles(e.secondaryMuscles),
+  ];
   final hay = fold(
     [
       e.name,
-      for (final m in [
-        ...splitMuscles(e.primaryMuscles),
-        ...splitMuscles(e.secondaryMuscles),
-      ])
-        muscleLabel(m),
-      ...e.groups,
-      equipmentLabel(e),
+      ?esName,
+      for (final m in muscles) muscleLabel(m, lang: lang),
+      for (final g in e.groups) muscleGroupLabel(g, lang: lang),
+      equipmentLabel(e, lang: lang),
     ].join(' '),
   );
   return q
@@ -142,19 +297,22 @@ bool _matches(Exercise e, String q) {
 }
 
 /// [kind] y [group] null = sin filtro; se combinan con la búsqueda, que
-/// mira nombre, músculos, grupo y equipo (sin acentos ni mayúsculas).
+/// mira nombre (en español e inglés), músculos, grupo y equipo (sin acentos ni mayúsculas).
 List<Exercise> filterExercises(
   List<Exercise> all, {
   String query = '',
   ExerciseKind? kind,
   String? group,
+  String lang = 'es',
+  Map<String, String>? namesEs,
 }) {
   final q = fold(query);
+  final map = namesEs ?? _cachedNamesEs;
   return [
     for (final e in all)
       if ((kind == null || e.kind == kind) &&
           (group == null || e.groups.contains(group)) &&
-          (q.isEmpty || _matches(e, q)))
+          (q.isEmpty || _matches(e, q, lang, map)))
         e,
   ];
 }
@@ -175,6 +333,7 @@ Future<List<Map<String, dynamic>>> _readAsset(AssetBundle bundle) async =>
 /// source='catalog' no hace nada. La transacción evita cargas a medias.
 Future<void> ensureCatalogLoaded(AppDatabase db, {AssetBundle? bundle}) async {
   final items = await _readAsset(bundle ?? rootBundle);
+  if (bundle == null) await loadExerciseNamesEs();
   // El conteo va dentro de la transacción: drift serializa las transacciones,
   // así que dos cargas simultáneas no pueden insertar dos veces.
   await db.transaction(() async {
@@ -215,12 +374,28 @@ Future<List<String>> instructionsFor(String name, {AssetBundle? bundle}) async {
   return (await _instructions!)[name] ?? const [];
 }
 
+Future<Map<String, String>>? _catalogIds;
+
+/// Id del catálogo (p. ej. "3_4_Sit-Up") por nombre; la tabla no lo guarda.
+/// Null para ejercicios propios. Los nombres del catálogo son únicos.
+Future<String?> catalogIdFor(String name, {AssetBundle? bundle}) async {
+  _catalogIds ??= _readAsset(bundle ?? rootBundle).then(
+    (items) => {for (final e in items) e['name'] as String: e['id'] as String},
+  );
+  return (await _catalogIds!)[name];
+}
+
 /// Error del nombre al crear un ejercicio, o null si es válido.
-String? validateExerciseName(String name, Iterable<String> existing) {
+String? validateExerciseName(
+  String name,
+  Iterable<String> existing, {
+  String lang = 'es',
+}) {
+  final l10n = l10nFor(lang);
   final n = fold(name);
-  if (n.isEmpty) return 'Escribe un nombre';
+  if (n.isEmpty) return l10n.exerciseNameEmptyError;
   return existing.any((e) => fold(e) == n)
-      ? 'Ya existe un ejercicio con ese nombre'
+      ? l10n.exerciseNameDuplicateError
       : null;
 }
 
@@ -229,6 +404,7 @@ Future<({String cuando, String resumen})?> lastRecord(
   AppDatabase db,
   int exerciseId, {
   DateTime? now,
+  String lang = 'es',
 }) async {
   final we = db.workoutExercises;
   final w = db.workouts;
@@ -250,16 +426,25 @@ Future<({String cuando, String resumen})?> lastRecord(
   final same = sets.every(
     (s) => s.reps == sets.first.reps && s.weightKg == sets.first.weightKg,
   );
+  final maxR = sets.map((s) => s.reps).reduce((a, b) => a > b ? a : b);
   final body = same
       ? '${sets.length} × ${sets.first.reps}'
             '${sets.first.weightKg == null ? '' : ' · ${formatWeight(sets.first.weightKg, unit)}'}'
-      : '${sets.length} series · ${sets.map((s) => s.reps).reduce((a, b) => a > b ? a : b)} reps máx.';
+      : lang == 'en'
+      ? '${sets.length} sets · $maxR max reps'
+      : '${sets.length} series · $maxR reps máx.';
   final days = daysBetween(last.$2, now ?? DateTime.now());
-  final when = days <= 0
-      ? 'hoy'
-      : days == 1
-      ? 'ayer'
-      : 'hace $days días';
+  final when = lang == 'en'
+      ? (days <= 0
+            ? 'today'
+            : days == 1
+            ? 'yesterday'
+            : '$days days ago')
+      : (days <= 0
+            ? 'hoy'
+            : days == 1
+            ? 'ayer'
+            : 'hace $days días');
   return (cuando: when, resumen: body);
 }
 

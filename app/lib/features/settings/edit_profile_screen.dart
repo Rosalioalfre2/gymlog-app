@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../data/repositories.dart';
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
 import 'app_scope.dart';
 import 'profile_avatar.dart';
@@ -73,11 +74,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Tu perfil',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          l10n.yourProfile,
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: SafeArea(
@@ -102,16 +104,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 spacing: 10,
                 runSpacing: 12,
                 children: [
-                  _chip('Cámara', () => _pick(ImageSource.camera)),
-                  _chip('Galería', () => _pick(ImageSource.gallery)),
+                  _chip(l10n.camera, () => _pick(ImageSource.camera)),
+                  _chip(l10n.gallery, () => _pick(ImageSource.gallery)),
                   if (_photo != null)
-                    _chip('Quitar foto', () => setState(() => _photo = null)),
+                    _chip(l10n.removePhoto, () => setState(() => _photo = null)),
                 ],
               ),
               const SizedBox(height: 28),
-              const Text(
-                '¿Cómo te llamamos?',
-                style: TextStyle(
+              Text(
+                l10n.howShouldWeCallYou,
+                style: const TextStyle(
                   color: GymColors.textoTenue,
                   fontWeight: FontWeight.w600,
                 ),
@@ -138,9 +140,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Tu nombre y foto se quedan en este teléfono. Si respaldas en Drive, también van en el respaldo.',
-                style: TextStyle(color: GymColors.textoTenue, fontSize: 13),
+              Text(
+                l10n.profilePrivacyHint,
+                style: const TextStyle(color: GymColors.textoTenue, fontSize: 13),
               ),
               const Spacer(),
               SizedBox(
@@ -153,9 +155,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                   ),
-                  child: const Text(
-                    'Guardar',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  child: Text(
+                    l10n.save,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ),

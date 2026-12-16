@@ -7,6 +7,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymlog/data/database.dart';
+import 'package:gymlog/data/repositories.dart';
 import 'package:gymlog/features/backup/backup_service.dart';
 import 'package:gymlog/units.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -538,4 +539,186 @@ void main() {
     );
     await expectLater(small.createBackup(), throwsA(isA<BackupException>()));
   });
+
+  test(
+    'ida y vuelta con ejercicio de 2 fotos: ambas se respaldan y restauran',
+    () async {
+      final f1 = File('${tmp.path}/orig/ex_1.jpg')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([10, 20, 30]);
+      final f2 = File('${tmp.path}/orig/ex_2.jpg')
+        ..writeAsBytesSync([40, 50, 60, 70]);
+      final exId = await db
+          .into(db.exercises)
+          .insert(
+            ExercisesCompanion.insert(
+              name: 'Máquina del gym',
+              kind: ExerciseKind.machine,
+              source: ExerciseSource.custom,
+            ),
+          );
+      await ExercisePhotoRepository(db).saveAll(exId, [f1.path, f2.path]);
+
+      final zip = await service.createBackup();
+      final names = ZipDecoder()
+          .decodeBytes(zip.readAsBytesSync())
+          .map((f) => f.name)
+          .toList();
+      expect(names.where((n) => n.startsWith('photos/')), hasLength(2));
+
+      // Borra originales y datos actuales antes de restaurar.
+      f1.deleteSync();
+      f2.deleteSync();
+      await db.delete(db.exercises).go();
+
+      await service.restoreBackup(zip);
+
+      final restoredEx = await (db.select(
+        db.exercises,
+      )..where((e) => e.name.equals('Máquina del gym'))).getSingle();
+      final restoredPhotos = await ExercisePhotoRepository(
+        db,
+      ).of(restoredEx.id);
+      expect(restoredPhotos, hasLength(2));
+      expect(restoredEx.image, restoredPhotos.first.path);
+      expect(restoredPhotos[0].path, startsWith('${tmp.path}/photos/'));
+      expect(restoredPhotos[1].path, startsWith('${tmp.path}/photos/'));
+      expect(File(restoredPhotos[0].path).readAsBytesSync(), [10, 20, 30]);
+      expect(File(restoredPhotos[1].path).readAsBytesSync(), [40, 50, 60, 70]);
+    },
+  );
+
+  test('manifest con foto apuntando fuera de photos/ es rechazado', () async {
+    final sqlite = sqliteOf(await goodBackup());
+    final a = Archive()
+      ..add(ArchiveFile.bytes('gymlog.sqlite', sqlite))
+      ..add(
+        ArchiveFile.string(
+          'manifest.json',
+          jsonEncode({
+            'app': 'gymlog',
+            'schemaVersion': db.schemaVersion,
+            'createdAt': '2026-01-01T00:00:00Z',
+            'files': [
+              {
+                'path': 'gymlog.sqlite',
+                'sha256': sha256.convert(sqlite).toString(),
+                'size': sqlite.length,
+              },
+            ],
+            'photos': {'gymlog.sqlite': '/orig/a.jpg'},
+          }),
+        ),
+      );
+    final bad = File('${tmp.path}/bad_photo_key.zip')
+      ..writeAsBytesSync(ZipEncoder().encodeBytes(a));
+    await expectLater(
+      service.restoreBackup(bad),
+      throwsA(isA<BackupException>()),
+    );
+  });
+
+  test('ida y vuelta conserva activity_logs con todos sus campos', () async {
+    final repo = ActivityLogRepository(db);
+    await repo.add(
+      day: DateTime(2026, 12, 14),
+      activityId: 'swim',
+      durationSec: 2700,
+      distanceM: 1500,
+      laps: 30,
+      caloriesKcal: 380,
+      createdAt: DateTime(2026, 12, 14, 10),
+    );
+    await repo.add(
+      day: DateTime(2026, 12, 15),
+      activityId: 'walk',
+      durationSec: 1800,
+      distanceM: 2500,
+      steps: 3200,
+      caloriesKcal: 120,
+      createdAt: DateTime(2026, 12, 15, 8),
+    );
+
+    final zip = await service.createBackup();
+    // Borrar los registros actuales y restaurar desde el respaldo.
+    await db.delete(db.activityLogs).go();
+    expect(await ActivityLogRepository(db).recent(), isEmpty);
+
+    await service.restoreBackup(zip);
+
+    final restored = await ActivityLogRepository(db).recent();
+    expect(restored, hasLength(2));
+    expect(restored[0].activityId, 'walk');
+    expect(restored[0].durationSec, 1800);
+    expect(restored[0].distanceM, 2500);
+    expect(restored[0].steps, 3200);
+    expect(restored[0].caloriesKcal, 120);
+    expect(restored[1].activityId, 'swim');
+    expect(restored[1].durationSec, 2700);
+    expect(restored[1].distanceM, 1500);
+    expect(restored[1].laps, 30);
+    expect(restored[1].caloriesKcal, 380);
+  });
+
+  test(
+    'ida y vuelta conserva body_measurements y preferencia measurement_unit',
+    () async {
+      SharedPreferences.setMockInitialValues({'measurement_unit': 'in'});
+      final sp = await SharedPreferences.getInstance();
+      final svcWithPrefs = BackupService(
+        db: db,
+        dbFile: dbFile,
+        photosDir: Directory('${tmp.path}/photos'),
+        workDir: Directory('${tmp.path}/work'),
+        prefs: sp,
+        reopenDatabase: (_) async => db = openDb(),
+      );
+
+      final repo = BodyMeasurementRepository(db);
+      await repo.add(
+        day: DateTime(2026, 10, 12),
+        weight: const EnteredWeight(82, WeightUnit.kg),
+        waist: const EnteredLength(96, MeasurementUnit.cm),
+        chest: const EnteredLength(104, MeasurementUnit.cm),
+        arm: const EnteredLength(35, MeasurementUnit.cm),
+      );
+      await repo.add(
+        day: DateTime(2026, 12, 15),
+        weight: const EnteredWeight(172.8, WeightUnit.lb),
+        waist: const EnteredLength(33, MeasurementUnit.inch),
+        hip: const EnteredLength(38.5, MeasurementUnit.inch),
+        thigh: const EnteredLength(22.5, MeasurementUnit.inch),
+        calf: const EnteredLength(15, MeasurementUnit.inch),
+      );
+
+      final zip = await svcWithPrefs.createBackup();
+      await db.delete(db.bodyMeasurements).go();
+      await sp.setString('measurement_unit', 'cm');
+      expect(await BodyMeasurementRepository(db).allAscending(), isEmpty);
+
+      await svcWithPrefs.restoreBackup(zip);
+
+      final restored = await BodyMeasurementRepository(db).allAscending();
+      expect(restored, hasLength(2));
+      expect(restored[0].day, DateTime(2026, 10, 12));
+      expect(restored[0].weightKg, 82);
+      expect(restored[0].waistCm, 96);
+      expect(restored[0].chestCm, 104);
+      expect(restored[0].armCm, 35);
+      expect(restored[0].enteredLengthUnit, MeasurementUnit.cm);
+
+      expect(restored[1].day, DateTime(2026, 12, 15));
+      expect(restored[1].weightKg, closeTo(172.8 * kgPerLb, 1e-9));
+      expect(restored[1].enteredWeight, 172.8);
+      expect(restored[1].enteredWeightUnit, WeightUnit.lb);
+      expect(restored[1].waistCm, closeTo(33 * cmPerInch, 1e-9));
+      expect(restored[1].enteredWaist, 33);
+      expect(restored[1].hipCm, closeTo(38.5 * cmPerInch, 1e-9));
+      expect(restored[1].thighCm, closeTo(22.5 * cmPerInch, 1e-9));
+      expect(restored[1].calfCm, closeTo(15 * cmPerInch, 1e-9));
+      expect(restored[1].enteredLengthUnit, MeasurementUnit.inch);
+
+      expect(sp.getString('measurement_unit'), 'in');
+    },
+  );
 }

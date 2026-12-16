@@ -25,7 +25,7 @@ void main() {
   late AppPrefs prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'language': 'es'});
     prefs = await AppPrefs.load();
     appDb = AppDatabase(NativeDatabase.memory());
   });

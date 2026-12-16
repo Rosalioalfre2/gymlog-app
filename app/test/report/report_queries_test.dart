@@ -5,7 +5,11 @@ import 'package:gymlog/data/database.dart';
 import 'package:gymlog/data/repositories.dart';
 import 'package:gymlog/features/report/progress_queries.dart';
 import 'package:gymlog/features/report/report_queries.dart';
+import 'package:gymlog/features/settings/app_prefs.dart';
+import 'package:gymlog/features/share/db_share_data_source.dart';
+import 'package:gymlog/features/share/share_data.dart';
 import 'package:gymlog/units.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'synthetic_data.dart';
 
@@ -167,4 +171,69 @@ void main() {
     print('loadReport 90 días: ${sw.elapsedMilliseconds} ms');
     expect(sw.elapsedMilliseconds, lessThan(300));
   });
+
+  test(
+    'entrenos cuentan días con solo cardio y no duplican días con series y cardio',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await AppPrefs.load();
+      final gym = await GymRepository(db).add('G', WeightUnit.kg);
+      final ex = await addEx('Prensa', 'Pierna');
+      final act = ActivityLogRepository(db);
+
+      // Día 11: solo cardio.
+      await act.add(
+        day: DateTime(2026, 12, 11),
+        activityId: 'run',
+        durationSec: 1800,
+        distanceM: 5000,
+        createdAt: DateTime(2026, 12, 11, 7),
+      );
+      // Día 12: series Y cardio (debe contar como 1 solo entreno).
+      await workout(gym, ex, DateTime(2026, 12, 12, 8), [10, 10]);
+      await act.add(
+        day: DateTime(2026, 12, 12),
+        activityId: 'swim',
+        durationSec: 2700,
+        distanceM: 1500,
+        laps: 30,
+        createdAt: DateTime(2026, 12, 12, 19),
+      );
+      // Día 13: solo cardio (mantiene racha de 3 días: 11, 12, 13).
+      await act.add(
+        day: DateTime(2026, 12, 13),
+        activityId: 'walk',
+        durationSec: 1200,
+        distanceM: 2000,
+        steps: 2600,
+        createdAt: DateTime(2026, 12, 13, 9),
+      );
+
+      final today = DateTime(2026, 12, 13);
+      final report = await loadReport(db, DateTime(2026, 12), today);
+      expect(report.workouts, 3);
+      expect(report.totalSets, 2);
+      expect(report.streak, 3);
+      expect(report.activityDays, {
+        DateTime(2026, 12, 11),
+        DateTime(2026, 12, 12),
+        DateTime(2026, 12, 13),
+      });
+      expect(report.activities, hasLength(3));
+
+      final share = await DbShareDataSource(
+        db,
+        prefs,
+        now: () => today,
+      ).load(SharePeriod.mes);
+      expect(share.entrenos, 3);
+      expect(share.rachaDias, 3);
+      expect(share.seriesTotales, 2);
+      expect(share.vacio, isFalse);
+      // Niveles del 1 al 13 de diciembre: días 11, 12 y 13 deben ser > 0.
+      expect(share.niveles[10], 1); // 11 dic (solo cardio)
+      expect(share.niveles[11], 1); // 12 dic (2 series + cardio)
+      expect(share.niveles[12], 1); // 13 dic (solo cardio)
+    },
+  );
 }

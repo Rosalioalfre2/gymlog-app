@@ -438,4 +438,92 @@ void main() {
     expect(await deleteCustomExercise(db, libre), isTrue);
     expect((await repo.search('')).map((e) => e.name), ['Usado']);
   });
+
+  testWidgets(
+    'crear ejercicio con varias fotos respeta tope de 5, portada y quitar',
+    (t) async {
+      final db = memDb();
+      addTearDown(db.close);
+      tall(t);
+      await t.pumpWidget(
+        app(
+          CreateExerciseScreen(
+            db: db,
+            pickMultiPhotos: () async => [
+              '/tmp/f1.jpg',
+              '/tmp/f2.jpg',
+              '/tmp/f3.jpg',
+              '/tmp/f4.jpg',
+              '/tmp/f5.jpg',
+              '/tmp/f6.jpg',
+            ],
+            savePhoto: (p) async => p,
+          ),
+        ),
+      );
+      expect(find.text('0 de 5'), findsOneWidget);
+      await t.tap(find.text('Galería'));
+      await settle(t);
+      expect(find.text('5 de 5'), findsOneWidget);
+      expect(find.text('Portada'), findsOneWidget);
+
+      // Quita una foto y guarda.
+      await t.tap(find.text('×').first);
+      await t.pump();
+      expect(find.text('4 de 5'), findsOneWidget);
+
+      await t.enterText(find.byType(TextField), 'Máquina nueva');
+      await t.tap(find.text('Pecho'));
+      await t.tap(find.text('Guardar ejercicio'));
+      await settle(t);
+
+      final ex = (await t.runAsync(() => ExerciseRepository(db).search('')))!
+          .single;
+      final photos = (await t.runAsync(
+        () => ExercisePhotoRepository(db).of(ex.id),
+      ))!;
+      expect(photos.map((p) => p.path), [
+        '/tmp/f2.jpg',
+        '/tmp/f3.jpg',
+        '/tmp/f4.jpg',
+        '/tmp/f5.jpg',
+      ]);
+      expect(ex.image, '/tmp/f2.jpg');
+    },
+  );
+
+  testWidgets(
+    'detalle con fotos propias muestra carrusel, contador y miniaturas',
+    (t) async {
+      final db = memDb();
+      addTearDown(db.close);
+      final e = (await t.runAsync(() async {
+        final id = await ExerciseRepository(db).add(
+          ExercisesCompanion.insert(
+            name: 'Press gym',
+            kind: ExerciseKind.machine,
+            primaryMuscles: const Value('Pecho'),
+            image: const Value('/tmp/a.jpg'),
+            source: ExerciseSource.custom,
+          ),
+        );
+        await ExercisePhotoRepository(db).saveAll(id, [
+          '/tmp/a.jpg',
+          '/tmp/b.jpg',
+        ]);
+        return (await ExerciseRepository(db).search('')).single;
+      }))!;
+      tall(t);
+      await t.pumpWidget(app(ExerciseDetailScreen(db: db, exercise: e)));
+      await settle(t);
+
+      expect(find.byType(PageView), findsOneWidget);
+      expect(find.text('1 / 2'), findsOneWidget);
+      expect(find.bySemanticsLabel('Foto 2 de 2'), findsOneWidget);
+
+      await t.tap(find.bySemanticsLabel('Foto 2 de 2'));
+      await t.pumpAndSettle();
+      expect(find.text('2 / 2'), findsOneWidget);
+    },
+  );
 }

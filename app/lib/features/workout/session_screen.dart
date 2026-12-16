@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/database.dart';
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
 import '../../units.dart';
+import '../catalog/catalog_data.dart';
+import 'change_exercise_flow.dart';
 import 'sets.dart';
 import 'widgets.dart';
 import 'workout_scope.dart';
@@ -67,27 +70,29 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 
   Future<void> _finish() async {
+    final l10n = l10nOf(context);
     final empty = _items.isEmpty;
     final sets = _items.fold<int>(0, (a, i) => a + i.sets.length);
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('¿Terminar entrenamiento?'),
+        title: Text(l10n.finishWorkoutDialogTitle),
         content: Text(
           empty
-              ? 'No tiene ejercicios: se descartará.'
-              : 'Se guardará con ${_items.length} '
-                    '${_items.length == 1 ? 'ejercicio' : 'ejercicios'} y '
-                    '$sets ${sets == 1 ? 'serie' : 'series'}.',
+              ? l10n.finishWorkoutEmptyBody
+              : l10n.finishWorkoutSummaryBody(
+                  l10n.exerciseCount(_items.length),
+                  l10n.setCount(sets),
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancelar'),
+            child: Text(l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: Text(empty ? 'Descartar' : 'Terminar'),
+            child: Text(empty ? l10n.discard : l10n.finish),
           ),
         ],
       ),
@@ -104,20 +109,48 @@ class _SessionScreenState extends State<SessionScreen> {
     _refresh();
   }
 
+  Future<void> _openMenu(SessionItem i, WeightUnit unit) async {
+    final action = await showExerciseMenuSheet(context, i);
+    if (action == null || !mounted) return;
+    switch (action) {
+      case ExerciseMenuAction.change:
+        final changed = await runChangeExerciseFlow(
+          context,
+          store: _store,
+          workoutId: widget.workoutId,
+          item: i,
+          unit: unit,
+          pickExercise: WorkoutScope.of(context).pickExercise,
+        );
+        if (changed != null && mounted) await _refresh();
+      case ExerciseMenuAction.note:
+        final saved = await showExerciseNoteDialog(
+          context,
+          store: _store,
+          item: i,
+        );
+        if (saved && mounted) await _refresh();
+      case ExerciseMenuAction.remove:
+        await _remove(i);
+    }
+  }
+
   Future<void> _remove(SessionItem i) async {
+    final l10n = l10nOf(context);
+    final displayName = exerciseDisplayName(i.exercise, lang: langOf(context));
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('¿Quitar ${i.exercise.name}?'),
-        content: const Text('Se borrarán sus series.'),
+        title: Text(l10n.removeExerciseTitle(displayName)),
+        content: Text(l10n.removeExerciseBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancelar'),
+            child: Text(l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Quitar'),
+            child: Text(l10n.remove),
           ),
         ],
       ),
@@ -127,16 +160,16 @@ class _SessionScreenState extends State<SessionScreen> {
     _refresh();
   }
 
-  Widget _header() {
+  Widget _header(AppLocalizations l10n, String lang) {
     final w = _workout;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Entrenamiento', style: titleStyle),
+        Text(l10n.workoutTitle, style: titleStyle),
         if (w != null)
           Text(
-            '${relativeDay(w.date, DateTime.now())} · '
-            '${slotLabels[w.timeSlot]!.$1} · ${_gym?.name ?? ''}',
+            '${relativeDay(w.date, DateTime.now(), lang: lang)} · '
+            '${slotLabelFor(w.timeSlot, lang: lang).$1} · ${_gym?.name ?? ''}',
             style: mutedStyle,
           ),
         const SizedBox(height: 16),
@@ -144,28 +177,30 @@ class _SessionScreenState extends State<SessionScreen> {
     );
   }
 
-  Widget _empty() => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 24),
+  Widget _empty(AppLocalizations l10n) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 24),
     child: Text(
-      'Agrega tu primer ejercicio',
+      l10n.addFirstExercise,
       textAlign: TextAlign.center,
       style: mutedStyle,
     ),
   );
 
-  Widget _buttons() => Column(
+  Widget _buttons(AppLocalizations l10n) => Column(
     children: [
       OutlineAccentButton(
-        '+ Agregar ejercicio',
+        l10n.addExerciseButton,
         onPressed: _adding ? null : _add,
       ),
       const SizedBox(height: 16),
-      PrimaryButton('Terminar entrenamiento', onPressed: _finish),
+      PrimaryButton(l10n.finishWorkoutButton, onPressed: _finish),
     ],
   );
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
+    final lang = langOf(context);
     final unit = _gym?.unit ?? WeightUnit.kg;
     // En horizontal los botones fijos taparían la lista: pasan al scroll.
     final compact = MediaQuery.sizeOf(context).height < 500;
@@ -173,17 +208,17 @@ class _SessionScreenState extends State<SessionScreen> {
       buildDefaultDragHandles: false,
       itemCount: _items.length,
       onReorderItem: _reorder,
-      header: compact ? _header() : null,
+      header: compact ? _header(l10n, lang) : null,
       footer: compact
           ? Column(
               children: [
-                if (_items.isEmpty) _empty(),
+                if (_items.isEmpty) _empty(l10n),
                 const SizedBox(height: 12),
-                _buttons(),
+                _buttons(l10n),
               ],
             )
-          : (_items.isEmpty ? _empty() : null),
-      itemBuilder: (c, idx) => _tile(_items[idx], idx, unit),
+          : (_items.isEmpty ? _empty(l10n) : null),
+      itemBuilder: (c, idx) => _tile(_items[idx], idx, unit, l10n, lang),
     );
     return Scaffold(
       appBar: AppBar(
@@ -198,10 +233,10 @@ class _SessionScreenState extends State<SessionScreen> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _header(),
+                    _header(l10n, lang),
                     Expanded(child: list),
                     const SizedBox(height: 12),
-                    _buttons(),
+                    _buttons(l10n),
                   ],
                 ),
         ),
@@ -209,8 +244,15 @@ class _SessionScreenState extends State<SessionScreen> {
     );
   }
 
-  Widget _tile(SessionItem i, int idx, WeightUnit unit) {
+  Widget _tile(
+    SessionItem i,
+    int idx,
+    WeightUnit unit,
+    AppLocalizations l10n,
+    String lang,
+  ) {
     final ex = i.exercise;
+    final displayName = exerciseDisplayName(ex, lang: lang);
     return Padding(
       key: ValueKey(i.entry.id),
       padding: const EdgeInsets.only(bottom: 12),
@@ -234,7 +276,7 @@ class _SessionScreenState extends State<SessionScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        ex.name,
+                        displayName,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -243,7 +285,7 @@ class _SessionScreenState extends State<SessionScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        exerciseLine(ex),
+                        exerciseLine(ex, lang: lang),
                         style: const TextStyle(
                           fontSize: 12,
                           color: GymColors.textoTenue,
@@ -251,36 +293,49 @@ class _SessionScreenState extends State<SessionScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        summarizeSets(i.sets, unit),
+                        summarizeSets(i.sets, unit, lang: lang),
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: GymColors.acento,
                         ),
                       ),
+                      if (i.entry.notes != null &&
+                          i.entry.notes!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          i.entry.notes!.trim(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: GymColors.textoTenue,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
                 Column(
                   children: [
                     IconButton(
-                      tooltip: 'Quitar ${ex.name}',
+                      tooltip: l10n.exerciseMenuTooltip(displayName),
                       constraints: const BoxConstraints(
                         minWidth: 48,
                         minHeight: 48,
                       ),
                       icon: const Icon(
-                        Icons.delete_outline,
+                        Icons.more_vert,
                         color: GymColors.textoTenue,
                       ),
-                      onPressed: () => _remove(i),
+                      onPressed: () => _openMenu(i, unit),
                     ),
                   ],
                 ),
                 ReorderableDragStartListener(
                   index: idx,
                   child: Semantics(
-                    label: 'Reordenar ${ex.name}',
+                    label: l10n.reorderExerciseSemantic(displayName),
                     child: const SizedBox(
                       width: 48,
                       height: 48,

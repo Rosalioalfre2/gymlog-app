@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
+import '../workout/sets.dart' show weekdayLettersFor;
 import 'report_logic.dart';
 
 const heatColors = [
@@ -19,10 +21,12 @@ class HeatCalendar extends StatelessWidget {
     required this.today,
     required this.onPrev,
     required this.onNext,
+    this.activityDays = const {},
   });
 
   final DateTime month;
   final Map<DateTime, int> setsByDay;
+  final Set<DateTime> activityDays;
   final DateTime today;
   final VoidCallback onPrev;
 
@@ -31,6 +35,8 @@ class HeatCalendar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
+    final lang = langOf(context);
     final blanks = leadingBlanks(month);
     final total = daysInMonth(month);
     final t = dateOnly(today);
@@ -39,13 +45,13 @@ class HeatCalendar extends StatelessWidget {
         Row(
           children: [
             IconButton(
-              tooltip: 'Mes anterior',
+              tooltip: l10n.prevMonthTooltip,
               onPressed: onPrev,
               icon: const Icon(Icons.chevron_left, color: GymColors.textoTenue),
             ),
             Expanded(
               child: Text(
-                monthTitle(month),
+                monthTitle(month, lang: lang),
                 key: const Key('month_title'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -55,7 +61,7 @@ class HeatCalendar extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Mes siguiente',
+              tooltip: l10n.nextMonthTooltip,
               onPressed: onNext,
               icon: Icon(
                 Icons.chevron_right,
@@ -68,7 +74,7 @@ class HeatCalendar extends StatelessWidget {
         ),
         Row(
           children: [
-            for (final d in const ['L', 'M', 'X', 'J', 'V', 'S', 'D'])
+            for (final d in weekdayLettersFor(lang))
               Expanded(
                 child: Center(
                   child: Text(
@@ -92,16 +98,16 @@ class HeatCalendar extends StatelessWidget {
           children: [
             for (var i = 0; i < blanks; i++) const SizedBox.shrink(),
             for (var day = 1; day <= total; day++)
-              _cell(DateTime(month.year, month.month, day), t),
+              _cell(DateTime(month.year, month.month, day), t, l10n, lang),
           ],
         ),
         const SizedBox(height: 12),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            const Text(
-              'Menos ',
-              style: TextStyle(color: GymColors.textoTenue, fontSize: 12),
+            Text(
+              l10n.heatLess,
+              style: const TextStyle(color: GymColors.textoTenue, fontSize: 12),
             ),
             for (final c in heatColors)
               Container(
@@ -113,9 +119,9 @@ class HeatCalendar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
-            const Text(
-              ' Más series',
-              style: TextStyle(color: GymColors.textoTenue, fontSize: 12),
+            Text(
+              l10n.heatMoreSets,
+              style: const TextStyle(color: GymColors.textoTenue, fontSize: 12),
             ),
           ],
         ),
@@ -123,19 +129,26 @@ class HeatCalendar extends StatelessWidget {
     );
   }
 
-  Widget _cell(DateTime date, DateTime today) {
+  Widget _cell(
+    DateTime date,
+    DateTime today,
+    AppLocalizations l10n,
+    String lang,
+  ) {
     final future = date.isAfter(today);
     final sets = future ? 0 : (setsByDay[date] ?? 0);
-    final level = heatLevel(sets);
+    final hasActivity = !future && activityDays.contains(date);
+    final level = sets > 0 ? heatLevel(sets) : (hasActivity ? 1 : 0);
     final isToday = date == today;
+    final monthName = monthNamesFor(lang)[date.month - 1];
     return Semantics(
-      label:
-          '${date.day} de ${monthNames[date.month - 1]}: '
-          '${future
-              ? 'día futuro'
-              : sets == 0
-              ? 'sin series'
-              : '$sets series'}',
+      label: future
+          ? l10n.heatDayFutureSemantic(date.day, monthName)
+          : sets > 0
+          ? l10n.heatDaySetsSemantic(date.day, monthName, sets)
+          : hasActivity
+          ? l10n.heatDayActivitySemantic(date.day, monthName)
+          : l10n.heatDayNoSetsSemantic(date.day, monthName),
       excludeSemantics: true,
       child: Container(
         key: Key('day_${date.day}'),

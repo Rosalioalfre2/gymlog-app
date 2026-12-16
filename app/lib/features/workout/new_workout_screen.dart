@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/database.dart';
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
 import 'sets.dart';
 import 'widgets.dart';
@@ -80,70 +81,80 @@ class _NewWorkoutScreenState extends State<NewWorkoutScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      backgroundColor: GymColors.fondo,
-      leading: const BackButton(),
-      elevation: 0,
-    ),
-    body: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: box.maxHeight),
-            child: IntrinsicHeight(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Nuevo entrenamiento', style: titleStyle),
-                    const SizedBox(height: 20),
-                    const Text('Día', style: mutedStyle),
-                    const SizedBox(height: 8),
-                    _row(longDay(_day, _now), 'Cambiar día', _pickDay),
-                    const SizedBox(height: 20),
-                    const Text('Horario', style: mutedStyle),
-                    const SizedBox(height: 8),
-                    for (final pair in [
-                      TimeSlot.values.sublist(0, 2),
-                      TimeSlot.values.sublist(2),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: SizedBox(
-                          height: 104,
-                          child: Row(
-                            children: [
-                              Expanded(child: _slotTile(pair[0])),
-                              const SizedBox(width: 12),
-                              Expanded(child: _slotTile(pair[1])),
-                            ],
+  Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
+    final lang = langOf(context);
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: GymColors.fondo,
+        leading: const BackButton(),
+        elevation: 0,
+      ),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: IntrinsicHeight(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.newWorkoutTitle, style: titleStyle),
+                      const SizedBox(height: 20),
+                      Text(l10n.dayLabel, style: mutedStyle),
+                      const SizedBox(height: 8),
+                      _row(
+                        longDay(_day, _now, lang: lang),
+                        l10n.changeDaySemantic,
+                        _pickDay,
+                      ),
+                      const SizedBox(height: 20),
+                      Text(l10n.timeSlotLabel, style: mutedStyle),
+                      const SizedBox(height: 8),
+                      for (final pair in [
+                        TimeSlot.values.sublist(0, 2),
+                        TimeSlot.values.sublist(2),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: SizedBox(
+                            height: 104,
+                            child: Row(
+                              children: [
+                                Expanded(child: _slotTile(pair[0], lang)),
+                                const SizedBox(width: 12),
+                                Expanded(child: _slotTile(pair[1], lang)),
+                              ],
+                            ),
                           ),
                         ),
+                      const SizedBox(height: 20),
+                      Text(l10n.gymLabel, style: mutedStyle),
+                      const SizedBox(height: 8),
+                      _row(
+                        _gym == null
+                            ? ''
+                            : '${_gym!.name} · ${_gym!.unit.name}',
+                        l10n.changeGymSemantic,
+                        _pickGym,
                       ),
-                    const SizedBox(height: 20),
-                    const Text('Gimnasio', style: mutedStyle),
-                    const SizedBox(height: 8),
-                    _row(
-                      _gym == null ? '' : '${_gym!.name} · ${_gym!.unit.name}',
-                      'Cambiar gimnasio',
-                      _pickGym,
-                    ),
-                    const Spacer(),
-                    PrimaryButton(
-                      'Empezar',
-                      onPressed: _gym == null ? null : _start,
-                    ),
-                  ],
+                      const Spacer(),
+                      PrimaryButton(
+                        l10n.startAction,
+                        onPressed: _gym == null ? null : _start,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _row(String text, String semantics, VoidCallback onTap) => GymCard(
     padding: const EdgeInsets.fromLTRB(20, 4, 8, 4),
@@ -161,15 +172,15 @@ class _NewWorkoutScreenState extends State<NewWorkoutScreen> {
         ),
         Semantics(
           label: semantics,
-          child: LinkButton('Cambiar', onPressed: onTap),
+          child: LinkButton(l10nOf(context).change, onPressed: onTap),
         ),
       ],
     ),
   );
 
-  Widget _slotTile(TimeSlot s) {
+  Widget _slotTile(TimeSlot s, String lang) {
     final sel = s == _slot;
-    final (name, range) = slotLabels[s]!;
+    final (name, range) = slotLabelFor(s, lang: lang);
     return Semantics(
       button: true,
       selected: sel,
