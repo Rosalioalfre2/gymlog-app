@@ -6,6 +6,8 @@ El catálogo integrado en GymLog (`app/assets/catalog/exercises.json`) contiene 
 
 Los datos de texto de `free-exercise-db` provienen a su vez de [wrkout/exercises.json](https://github.com/wrkout/exercises.json) y el repositorio se distribuye bajo **The Unlicense** (dominio público: permite copiar, modificar, redistribuir y usar con fines comerciales o no comerciales sin atribución obligatoria).
 
+Los nombres de los 887 ejercicios se traducen al español en `app/assets/catalog/exercises.es.json`. Como limitación conocida, las instrucciones paso a paso de los ejercicios permanecen en inglés.
+
 ## Por qué no se usan las imágenes del catálogo
 
 Aunque los datos de texto de `free-exercise-db` están bajo The Unlicense, el archivo `README.md` de ese repositorio advierte expresamente sobre sus imágenes:

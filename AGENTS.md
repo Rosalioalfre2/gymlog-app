@@ -23,7 +23,11 @@ App Flutter (Android e iOS) para registrar entrenamientos de gimnasio. Sin cuent
 7. Fechas: para diferencias de días usar `daysBetween` (`app/lib/features/workout/sets.dart`), nunca `Duration.inDays`, por los cambios de horario.
 8. Las traducciones de músculos y equipo viven en `app/lib/features/catalog/catalog_data.dart` (`muscleLabel`, `equipmentLabel`). No crear copias.
 
-## Estado actual (v0.1.0 publicada)
+## Estado actual (v0.2.0)
+
+Sobre v0.1.0 se agregó: figuras de ejercicios (SVG generados por `tools/figures`, 121 figuras para los 887 ejercicios; el mapa está en `app/assets/figures/map.json`), varias fotos por ejercicio propio (tabla `exercise_photos`), idioma español/inglés (`flutter_localizations`, `exercises.es.json`), actividades de cardio (`activity_logs`, cuentan como entreno según la regla 6), medidas corporales con modelo animado (`body_measurements`) y cambiar de ejercicio conservando las series. Verificado: 208 pruebas en verde (también con `TZ=America/New_York`), `flutter analyze` limpio. Sin probar en dispositivo real: todo lo nuevo (figuras, fotos múltiples, medidas, cambio de ejercicio). 111 ejercicios usan una figura aproximada por músculo (ver `tools/figures/generate.dart`).
+
+## Estado de v0.1.0 (publicada)
 
 Todo el trabajo de las ramas de Orca está integrado en `main`: base de la app, catálogo, entrenamiento, reporte y progreso, gimnasios, perfil, compartir progreso, respaldo en Drive (con correcciones de seguridad), icono y nombre, documentación, capturas (`docs/img/`), las correcciones de la revisión de datos y del probador (español, modos de series, gimnasio activo, validación, catálogo con filtros compactos y botón "+", compartir con formato y tarjeta corregidos), la liberación del listener de refresh en `WorkoutStore` (`dispose` desde `AppRoot`) y `docs/plan.html` actualizado con la fase 6 cerrada.
 
@@ -45,8 +49,7 @@ Sin probar nunca: respaldo real contra Google Drive (faltan credenciales), cáma
 
 ## Mejoras conocidas, sin hacer
 
-- Los nombres de ejercicios y sus instrucciones están en inglés (el catálogo origen no trae traducción).
-- Selector de fecha en inglés (falta `flutter_localizations`).
+- Las instrucciones paso a paso de los ejercicios del catálogo quedan en inglés (los 887 nombres sí están traducidos en `app/assets/catalog/exercises.es.json`).
 - El respaldo en Drive no va cifrado (documentado en `docs/privacidad.md`).
 - La restauración lee el zip en memoria con topes de 500 MB totales y 200 MB de fotos, no en streaming.
 - Orientación horizontal poco pulida en algunas pantallas.
