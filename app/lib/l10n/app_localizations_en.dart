@@ -1068,15 +1068,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get changeExerciseNowLabel => 'Now';
 
   @override
-  String get changeExerciseEquivalentsTitle =>
-      'Equivalents (same muscle and equipment)';
+  String get changeExerciseEquivalentsTitle => 'Recommended (same muscle)';
 
   @override
   String get equivalentBadge => 'Equivalent';
 
   @override
   String get changeExerciseNoEquivalents =>
-      'No equivalent exercises for this muscle and equipment.';
+      'No similar exercises for this muscle.';
 
   @override
   String get changeExerciseOthersTitle => 'Other exercises';
@@ -1108,7 +1107,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String nonEquivalentKindWarning(String fromKind, String toKind) {
-    return 'This exercise is not equivalent: the equipment type changes ($fromKind → $toKind). Sets still transfer.';
+    return 'Different equipment ($fromKind → $toKind): check the weight.';
   }
 
   @override
@@ -1147,4 +1146,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get confirmChangeButton => 'Change and keep sets';
+
+  @override
+  String get exportCsvTitle => 'Export workouts (CSV)';
+
+  @override
+  String get exportCsvDescription =>
+      'One row per set, to open in Excel or Sheets.';
+
+  @override
+  String get exportCsvError => 'Could not export.';
+
+  @override
+  String get newRecord => '🏆 New weight record!';
+
+  @override
+  String get restTimerTitle => 'Rest';
+
+  @override
+  String get restTimerDone => 'Go!';
+
+  @override
+  String get restTimerStop => 'Stop';
+
+  @override
+  String get repeatLastWorkout => 'Repeat last workout';
+
+  @override
+  String get routineLabel => 'Routine';
+
+  @override
+  String get noRoutine => 'No routine';
+
+  @override
+  String get newRoutine => 'New routine';
+
+  @override
+  String get editRoutine => 'Edit routine';
+
+  @override
+  String editRoutineTooltip(String name) {
+    return 'Edit $name';
+  }
+
+  @override
+  String get changeRoutineSemantic => 'Change routine';
+
+  @override
+  String get routineNameLabel => 'Routine name';
+
+  @override
+  String get saveRoutine => 'Save routine';
+
+  @override
+  String get saveAsRoutine => 'Save as routine';
+
+  @override
+  String get deleteRoutine => 'Delete routine';
+
+  @override
+  String deleteRoutineTitle(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get routineNameTaken => 'A routine with that name already exists.';
+
+  @override
+  String removeFromRoutine(String name) {
+    return 'Remove $name';
+  }
 }

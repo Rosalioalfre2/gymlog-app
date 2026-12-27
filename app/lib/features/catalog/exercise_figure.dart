@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 /// Mapa id de ejercicio del catálogo -> figura (`assets/figures/map.json`).
 /// Se lee del bundle una sola vez y se comparte entre todas las miniaturas.
@@ -22,9 +22,9 @@ abstract final class FigureMap {
   );
 }
 
-/// Figura del ejercicio (posición inicial y final). Con [animate] alterna
-/// ambas cada 900 ms. Sin figura o si falla la carga, muestra [fallback].
-class ExerciseFigure extends StatefulWidget {
+/// Figura del ejercicio según su id de catálogo. Sin figura o si falla la
+/// carga, muestra [fallback].
+class ExerciseFigure extends StatelessWidget {
   const ExerciseFigure({
     super.key,
     required this.exerciseId,
@@ -38,60 +38,166 @@ class ExerciseFigure extends StatefulWidget {
   final bool animate;
 
   @override
-  State<ExerciseFigure> createState() => _ExerciseFigureState();
+  Widget build(BuildContext context) {
+    final fallback = this.fallback ?? const SizedBox.shrink();
+    return FutureBuilder<String?>(
+      future: FigureMap.figureFor(exerciseId),
+      builder: (_, snap) => snap.data == null
+          ? fallback
+          : FigureImage(
+              snap.data!,
+              size: size,
+              animate: animate,
+              fallback: fallback,
+            ),
+    );
+  }
 }
 
-class _ExerciseFigureState extends State<ExerciseFigure> {
+/// Dibujo de `assets/figures`: miniatura fija o, con [animate], el movimiento
+/// completo. Los movimientos cíclicos se repiten; los demás van y vuelven.
+/// Con las animaciones del sistema desactivadas queda en la posición final.
+class FigureImage extends StatefulWidget {
+  const FigureImage(
+    this.figure, {
+    super.key,
+    required this.size,
+    this.animate = false,
+    this.fallback = const SizedBox.shrink(),
+  });
+  final String figure;
+  final double size;
+  final bool animate;
+  final Widget fallback;
+
+  @override
+  State<FigureImage> createState() => _FigureImageState();
+}
+
+class _FigureImageState extends State<FigureImage> {
+  /// Pausa en cada extremo de un movimiento de ida y vuelta.
+  static const _hold = Duration(milliseconds: 500);
+
+  List<ui.FrameInfo> _frames = const [];
+  bool _cyclic = false;
+  String? _loading;
   Timer? _timer;
-  int _frame = 0;
+  int _index = 0, _step = 1;
+
+  bool get _moving =>
+      !MediaQuery.disableAnimationsOf(context) &&
+      TickerMode.valuesOf(context).enabled;
 
   @override
-  void initState() {
-    super.initState();
-    _startTimer();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
   }
 
   @override
-  void didUpdateWidget(ExerciseFigure old) {
+  void didUpdateWidget(FigureImage old) {
     super.didUpdateWidget(old);
-    if (old.animate != widget.animate) _startTimer();
+    if (old.figure != widget.figure) _clear();
+    if (old.figure != widget.figure || old.animate != widget.animate) _sync();
   }
 
-  void _startTimer() {
+  void _sync() {
     _timer?.cancel();
-    _timer = widget.animate
-        ? Timer.periodic(
-            const Duration(milliseconds: 900),
-            (_) => setState(() => _frame = 1 - _frame),
-          )
-        : null;
+    if (!widget.animate) return;
+    if (_frames.isEmpty) {
+      _load();
+    } else {
+      _schedule();
+    }
+  }
+
+  Future<void> _load() async {
+    final figure = widget.figure;
+    if (_loading == figure) return;
+    _loading = figure;
+    final frames = <ui.FrameInfo>[];
+    try {
+      final codec = await ui.instantiateImageCodecFromBuffer(
+        await rootBundle.loadBuffer('assets/figures/$figure.webp'),
+      );
+      for (var i = 0; i < codec.frameCount; i++) {
+        frames.add(await codec.getNextFrame());
+      }
+      final cyclic = codec.repetitionCount == -1;
+      codec.dispose();
+      if (mounted && figure == widget.figure) {
+        setState(() {
+          _frames = frames;
+          _cyclic = cyclic;
+        });
+        _schedule();
+        return;
+      }
+    } catch (_) {
+      // Sin animación: se queda la miniatura.
+    }
+    for (final f in frames) {
+      f.image.dispose();
+    }
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    if (!widget.animate || _frames.length < 2 || !_moving) return;
+    final last = _frames.length - 1;
+    final atEnd = !_cyclic && (_index == 0 || _index == last);
+    _timer = Timer(
+      _frames[_index].duration + (atEnd ? _hold : Duration.zero),
+      () {
+        setState(() {
+          if (_cyclic) {
+            _index = (_index + 1) % _frames.length;
+          } else {
+            if (_index == 0) _step = 1;
+            if (_index == last) _step = -1;
+            _index += _step;
+          }
+        });
+        _schedule();
+      },
+    );
+  }
+
+  void _clear() {
+    for (final f in _frames) {
+      f.image.dispose();
+    }
+    _frames = const [];
+    _loading = null;
+    _index = 0;
+    _step = 1;
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _clear();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final fallback = widget.fallback ?? const SizedBox.shrink();
-    return FutureBuilder<String?>(
-      future: FigureMap.figureFor(widget.exerciseId),
-      builder: (_, snap) {
-        final fig = snap.data;
-        if (fig == null) return fallback;
-        return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          child: SvgPicture.asset(
-            'assets/figures/$fig-$_frame.svg',
-            key: ValueKey('$fig-$_frame'),
-            width: widget.size,
-            height: widget.size,
-            errorBuilder: (_, _, _) => fallback,
-          ),
-        );
-      },
+    if (widget.animate && _frames.isNotEmpty) {
+      final still = MediaQuery.disableAnimationsOf(context) && !_cyclic;
+      return RawImage(
+        image: _frames[still ? _frames.length - 1 : _index].image,
+        width: widget.size,
+        height: widget.size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+      );
+    }
+    return Image.asset(
+      'assets/figures/${widget.figure}-thumb.webp',
+      width: widget.size,
+      height: widget.size,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, _, _) => widget.fallback,
     );
   }
 }

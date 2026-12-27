@@ -556,6 +556,7 @@ void _checkDatabase(String path, int maxVersion) {
       if (version >= 3) 'exercise_photos',
       if (version >= 4) 'activity_logs',
       if (version >= 5) 'body_measurements',
+      if (version >= 7) ...['routine', 'routine_exercise'],
     };
     if (!have.containsAll(requiredTables)) {
       throw BackupException('A la base del respaldo le faltan tablas.');

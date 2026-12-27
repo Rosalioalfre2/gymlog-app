@@ -1,8 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../data/database.dart';
 import '../../data/repositories.dart';
@@ -12,9 +9,10 @@ import '../../units.dart';
 import '../settings/app_scope.dart';
 import '../workout/workout_scope.dart';
 import 'cardio_activities.dart';
+import 'exercise_figure.dart';
 
-/// Figura SVG de una actividad de cardio (alterna frames 0 y 1 si [animate]).
-class CardioFigure extends StatefulWidget {
+/// Figura de una actividad de cardio (con movimiento si [animate]).
+class CardioFigure extends StatelessWidget {
   const CardioFigure({
     super.key,
     required this.activity,
@@ -27,59 +25,16 @@ class CardioFigure extends StatefulWidget {
   final bool animate;
 
   @override
-  State<CardioFigure> createState() => _CardioFigureState();
-}
-
-class _CardioFigureState extends State<CardioFigure> {
-  Timer? _timer;
-  int _frame = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _startTimer();
-  }
-
-  @override
-  void didUpdateWidget(CardioFigure old) {
-    super.didUpdateWidget(old);
-    if (old.animate != widget.animate) _startTimer();
-  }
-
-  void _startTimer() {
-    _timer?.cancel();
-    _timer = widget.animate
-        ? Timer.periodic(
-            const Duration(milliseconds: 900),
-            (_) => setState(() => _frame = 1 - _frame),
-          )
-        : null;
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final fallback = Icon(
-      widget.activity.icon,
-      size: widget.size * 0.5,
+  Widget build(BuildContext context) => FigureImage(
+    activity.figure,
+    size: size,
+    animate: animate,
+    fallback: Icon(
+      activity.icon,
+      size: size * 0.5,
       color: GymColors.textoTenue,
-    );
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
-      child: SvgPicture.asset(
-        'assets/figures/${widget.activity.figure}-$_frame.svg',
-        key: ValueKey('${widget.activity.figure}-$_frame'),
-        width: widget.size,
-        height: widget.size,
-        errorBuilder: (_, _, _) => fallback,
-      ),
-    );
-  }
+    ),
+  );
 }
 
 /// Parsea una duración escrita como minutos (`45` -> 2700s), `mm:ss` (`45:30`)
@@ -229,9 +184,8 @@ class _LogActivityScreenState extends State<LogActivityScreen> {
       );
       if (!mounted) return;
       WorkoutScope.maybeOf(context)?.store.notifyChanged();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.activitySavedMessage)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.activitySavedMessage)));
       Navigator.of(context).pop(true);
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -306,7 +260,7 @@ class _LogActivityScreenState extends State<LogActivityScreen> {
         children: [
           Container(
             height: 240,
-            color: GymColors.tarjeta,
+            color: GymColors.tarjeta2,
             alignment: Alignment.center,
             padding: const EdgeInsets.only(top: 32),
             child: CardioFigure(activity: a, size: 172, animate: true),

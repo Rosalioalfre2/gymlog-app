@@ -154,4 +154,43 @@ void main() {
     expect(left.map((i) => i.entry.position), [0, 1]);
     expect(left.map((i) => i.exercise.name), ['C', 'B']);
   });
+
+  test('isWeightRecord: solo si supera el máximo de otros entrenos', () async {
+    final gym = await store.gyms.add('A', WeightUnit.kg);
+    final press = await ex(db, 'Press', ExerciseKind.freeWeight);
+    Future<int> session(DateTime d, double kg) async {
+      final w = await store.start(d, TimeSlot.tarde, gym);
+      final we = await store.addExercise(w, press);
+      await store.replaceSets(we, 1, 5, EnteredWeight(kg, WeightUnit.kg));
+      return w;
+    }
+
+    final w1 = await session(DateTime(2026, 1, 5), 60);
+    expect(await store.isWeightRecord(press, w1), isFalse); // sin historial
+    final w2 = await session(DateTime(2026, 1, 8), 60);
+    expect(await store.isWeightRecord(press, w2), isFalse); // empate
+    final w3 = await session(DateTime(2026, 1, 11), 65);
+    expect(await store.isWeightRecord(press, w3), isTrue);
+  });
+
+  test('copyInto copia ejercicios y series con su unidad ingresada', () async {
+    final gym = await store.gyms.add('A', WeightUnit.lb);
+    final press = await ex(db, 'Press', ExerciseKind.freeWeight);
+    final sq = await ex(db, 'Sentadilla', ExerciseKind.bodyweight);
+    final w1 = await store.start(DateTime(2026, 1, 5), TimeSlot.tarde, gym);
+    final a = await store.addExercise(w1, press);
+    await store.replaceSets(a, 2, 8, const EnteredWeight(135, WeightUnit.lb));
+    final b = await store.addExercise(w1, sq);
+    await store.replaceSets(b, 1, 15, null);
+    await store.finish(w1);
+
+    final w2 = await store.start(DateTime(2026, 1, 8), TimeSlot.tarde, gym);
+    await store.copyInto(w2, w1);
+    final items = await store.items(w2);
+    expect(items.map((i) => i.exercise.name), ['Press', 'Sentadilla']);
+    expect(items[0].sets.length, 2);
+    expect(items[0].sets.first.enteredWeight, 135);
+    expect(items[0].sets.first.enteredUnit, WeightUnit.lb);
+    expect(items[1].sets.single.weightKg, isNull);
+  });
 }

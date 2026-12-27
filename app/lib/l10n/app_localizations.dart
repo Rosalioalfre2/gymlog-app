@@ -1870,7 +1870,7 @@ abstract class AppLocalizations {
   /// No description provided for @changeExerciseEquivalentsTitle.
   ///
   /// In es, this message translates to:
-  /// **'Equivalentes (mismo músculo y equipo)'**
+  /// **'Recomendados (mismo músculo)'**
   String get changeExerciseEquivalentsTitle;
 
   /// No description provided for @equivalentBadge.
@@ -1882,7 +1882,7 @@ abstract class AppLocalizations {
   /// No description provided for @changeExerciseNoEquivalents.
   ///
   /// In es, this message translates to:
-  /// **'No hay ejercicios equivalentes para este músculo y equipo.'**
+  /// **'No hay ejercicios parecidos para este músculo.'**
   String get changeExerciseNoEquivalents;
 
   /// No description provided for @changeExerciseOthersTitle.
@@ -1936,7 +1936,7 @@ abstract class AppLocalizations {
   /// No description provided for @nonEquivalentKindWarning.
   ///
   /// In es, this message translates to:
-  /// **'Este ejercicio no es equivalente: cambia el tipo de equipo ({fromKind} → {toKind}). Las series se pasan igual.'**
+  /// **'Cambia el equipo ({fromKind} → {toKind}): revisa el peso.'**
   String nonEquivalentKindWarning(String fromKind, String toKind);
 
   /// No description provided for @mergeIntoExistingNotice.
@@ -1998,6 +1998,132 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Cambiar y conservar series'**
   String get confirmChangeButton;
+
+  /// No description provided for @exportCsvTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Exportar entrenos (CSV)'**
+  String get exportCsvTitle;
+
+  /// No description provided for @exportCsvDescription.
+  ///
+  /// In es, this message translates to:
+  /// **'Una fila por serie, para abrir en Excel o Sheets.'**
+  String get exportCsvDescription;
+
+  /// No description provided for @exportCsvError.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo exportar.'**
+  String get exportCsvError;
+
+  /// No description provided for @newRecord.
+  ///
+  /// In es, this message translates to:
+  /// **'🏆 ¡Nuevo récord de peso!'**
+  String get newRecord;
+
+  /// No description provided for @restTimerTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Descanso'**
+  String get restTimerTitle;
+
+  /// No description provided for @restTimerDone.
+  ///
+  /// In es, this message translates to:
+  /// **'¡Listo!'**
+  String get restTimerDone;
+
+  /// No description provided for @restTimerStop.
+  ///
+  /// In es, this message translates to:
+  /// **'Detener'**
+  String get restTimerStop;
+
+  /// No description provided for @repeatLastWorkout.
+  ///
+  /// In es, this message translates to:
+  /// **'Repetir el último entreno'**
+  String get repeatLastWorkout;
+
+  /// No description provided for @routineLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Rutina'**
+  String get routineLabel;
+
+  /// No description provided for @noRoutine.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin rutina'**
+  String get noRoutine;
+
+  /// No description provided for @newRoutine.
+  ///
+  /// In es, this message translates to:
+  /// **'Nueva rutina'**
+  String get newRoutine;
+
+  /// No description provided for @editRoutine.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar rutina'**
+  String get editRoutine;
+
+  /// No description provided for @editRoutineTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar {name}'**
+  String editRoutineTooltip(String name);
+
+  /// No description provided for @changeRoutineSemantic.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambiar rutina'**
+  String get changeRoutineSemantic;
+
+  /// No description provided for @routineNameLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre de la rutina'**
+  String get routineNameLabel;
+
+  /// No description provided for @saveRoutine.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar rutina'**
+  String get saveRoutine;
+
+  /// No description provided for @saveAsRoutine.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar como rutina'**
+  String get saveAsRoutine;
+
+  /// No description provided for @deleteRoutine.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar rutina'**
+  String get deleteRoutine;
+
+  /// No description provided for @deleteRoutineTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Eliminar «{name}»?'**
+  String deleteRoutineTitle(String name);
+
+  /// No description provided for @routineNameTaken.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya hay una rutina con ese nombre.'**
+  String get routineNameTaken;
+
+  /// No description provided for @removeFromRoutine.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar {name}'**
+  String removeFromRoutine(String name);
 }
 
 class _AppLocalizationsDelegate

@@ -322,7 +322,15 @@ class _SeriesScreenState extends State<SeriesScreen> {
         return;
       }
     }
-    if (mounted) context.pop();
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final record =
+        _hasWeight &&
+        await _store.isWeightRecord(_item!.exercise.id, widget.workoutId);
+    if (!mounted) return;
+    final msg = l10nOf(context).newRecord;
+    context.pop();
+    if (record) messenger.showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _openMenu() async {

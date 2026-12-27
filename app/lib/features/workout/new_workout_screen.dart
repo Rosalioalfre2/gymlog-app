@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/database.dart';
 import '../../l10n/l10n.dart';
 import '../../theme.dart';
+import 'routine_screen.dart';
 import 'sets.dart';
 import 'widgets.dart';
 import 'workout_scope.dart';
@@ -21,11 +22,18 @@ class _NewWorkoutScreenState extends State<NewWorkoutScreen> {
   late TimeSlot _slot = slotForHour(_now.hour);
   Gym? _gym;
   var _gyms = <Gym>[];
+  bool _hasLast = false;
+  Routine? _routine;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_gym == null) _loadGyms();
+    if (_gym == null) {
+      _loadGyms();
+      WorkoutScope.of(context).store.lastFinished(1).then((l) {
+        if (mounted) setState(() => _hasLast = l.isNotEmpty);
+      });
+    }
   }
 
   Future<void> _loadGyms() async {
@@ -74,9 +82,90 @@ class _NewWorkoutScreenState extends State<NewWorkoutScreen> {
     if (g != null) setState(() => _gym = g);
   }
 
-  Future<void> _start() async {
-    final id = await WorkoutScope.of(context).store
-        .start(_day, _slot, _gym!.id);
+  /// Elegir, editar o crear una rutina.
+  Future<void> _pickRoutine() async {
+    final l10n = l10nOf(context);
+    final routines = await WorkoutScope.of(context).store.routines();
+    if (!mounted) return;
+    // (elegida, a editar): solo una de las dos, o ninguna para "nueva"
+    final choice = await showModalBottomSheet<({Routine? pick, int? edit})>(
+      context: context,
+      backgroundColor: GymColors.tarjeta,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              minTileHeight: 56,
+              title: Text(l10n.noRoutine),
+              trailing: _routine == null
+                  ? const Icon(Icons.check, color: GymColors.acento)
+                  : null,
+              onTap: () => Navigator.pop(c, (pick: null, edit: 0)),
+            ),
+            for (final (i, r) in routines.indexed)
+              ListTile(
+                minTileHeight: 56,
+                selected: r.routine.id == _routine?.id,
+                selectedColor: GymColors.acento,
+                title: Text(r.routine.name),
+                subtitle: Text(l10n.exerciseCount(r.exercises.length)),
+                trailing: IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  tooltip: l10n.editRoutineTooltip(r.routine.name),
+                  onPressed: () => Navigator.pop(c, (pick: null, edit: i + 1)),
+                ),
+                onTap: () => Navigator.pop(c, (pick: r.routine, edit: null)),
+              ),
+            ListTile(
+              minTileHeight: 56,
+              leading: const Icon(Icons.add, color: GymColors.acento),
+              title: Text(l10n.newRoutine),
+              onTap: () => Navigator.pop(c, (pick: null, edit: null)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice.pick != null || choice.edit == 0) {
+      setState(() => _routine = choice.pick);
+      return;
+    }
+    final old = choice.edit == null ? null : routines[choice.edit! - 1];
+    final saved = await Navigator.of(context, rootNavigator: true).push<int>(
+      MaterialPageRoute(
+        builder: (_) => RoutineScreen(
+          id: old?.routine.id,
+          name: old?.routine.name ?? '',
+          exercises: old?.exercises ?? const [],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    // Releer: el nombre pudo cambiar o la rutina haberse eliminado.
+    final id = saved ?? _routine?.id;
+    final now = await WorkoutScope.of(context).store.routines();
+    if (mounted) {
+      setState(
+        () => _routine = now
+            .where((r) => r.routine.id == id)
+            .firstOrNull
+            ?.routine,
+      );
+    }
+  }
+
+  Future<void> _start({bool repeatLast = false}) async {
+    final store = WorkoutScope.of(context).store;
+    // El último terminado se busca antes de crear el nuevo entreno.
+    final last = repeatLast ? (await store.lastFinished(1)).firstOrNull : null;
+    final id = await store.start(_day, _slot, _gym!.id);
+    if (last != null) {
+      await store.copyInto(id, last.id);
+    } else if (_routine != null) {
+      await store.addRoutine(id, _routine!.id);
+    }
     if (mounted) context.pushReplacement('/entreno/$id');
   }
 
@@ -140,7 +229,25 @@ class _NewWorkoutScreenState extends State<NewWorkoutScreen> {
                         l10n.changeGymSemantic,
                         _pickGym,
                       ),
+                      const SizedBox(height: 20),
+                      Text(l10n.routineLabel, style: mutedStyle),
+                      const SizedBox(height: 8),
+                      _row(
+                        _routine?.name ?? l10n.noRoutine,
+                        l10n.changeRoutineSemantic,
+                        _pickRoutine,
+                      ),
+                      const SizedBox(height: 20),
                       const Spacer(),
+                      if (_hasLast) ...[
+                        OutlineAccentButton(
+                          l10n.repeatLastWorkout,
+                          onPressed: _gym == null
+                              ? null
+                              : () => _start(repeatLast: true),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       PrimaryButton(
                         l10n.startAction,
                         onPressed: _gym == null ? null : _start,

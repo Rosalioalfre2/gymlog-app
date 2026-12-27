@@ -30,7 +30,7 @@ class CardioActivity {
   final String focusEs;
   final String focusEn;
 
-  /// Nombre base del SVG en `assets/figures/<figure>-0.svg` y `-1.svg`.
+  /// Nombre de la figura: `assets/figures/<figure>.webp` y `-thumb.webp`.
   final String figure;
   final IconData icon;
 
@@ -182,7 +182,7 @@ const cardioActivities = <CardioActivity>[
     nameEn: 'Hiking',
     focusEs: 'Piernas · Resistencia',
     focusEn: 'Legs · Endurance',
-    figure: 'caminar',
+    figure: 'senderismo',
     icon: Icons.terrain,
     met: 6.0,
     fields: {

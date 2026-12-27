@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gymlog/features/catalog/cardio_activities.dart';
 import 'package:gymlog/features/catalog/exercise_figure.dart';
 
 Map<String, dynamic> _json(String path) =>
@@ -14,6 +14,33 @@ void main() {
   final catalog = jsonDecode(
     File('assets/catalog/exercises.json').readAsStringSync(),
   ) as List;
+  final squat = figures['Barbell_Squat'] as String;
+
+  Widget host(String id, {bool animate = false, bool still = false}) =>
+      MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: still),
+          child: Scaffold(
+            body: ExerciseFigure(
+              exerciseId: id,
+              animate: animate,
+              fallback: const Text('FB'),
+            ),
+          ),
+        ),
+      );
+
+  /// La decodificación de la animación es asíncrona de verdad.
+  Future<void> waitFrames(WidgetTester t) async {
+    for (var i = 0; i < 200 && find.byType(Image).evaluate().isNotEmpty; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await t.pump();
+    }
+  }
+
+  RawImage shown(WidgetTester t) => t.widget<RawImage>(find.byType(RawImage));
 
   test('todos los ejercicios del catálogo tienen figura', () {
     final missing = [
@@ -23,53 +50,58 @@ void main() {
     expect(missing, isEmpty);
   });
 
-  test('cada figura tiene sus SVG de inicio (-0) y final (-1)', () {
-    final figs = figures.values.cast<String>().toSet();
+  test('cada figura tiene su animación y su miniatura', () {
+    final names = {
+      ...figures.values.cast<String>(),
+      for (final a in cardioActivities) a.figure,
+    };
     final missing = [
-      for (final f in figs)
-        for (final n in ['$f-0.svg', '$f-1.svg'])
+      for (final f in names)
+        for (final n in ['$f.webp', '$f-thumb.webp'])
           if (!File('assets/figures/$n').existsSync()) n,
     ];
     expect(missing, isEmpty);
   });
 
-  testWidgets('muestra la figura si el id existe', (t) async {
-    FigureMap.debugSet({'x': 'sentadilla-barbell'});
-    await t.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: ExerciseFigure(exerciseId: 'x', fallback: Text('FB')),
-        ),
-      ),
-    );
+  testWidgets('muestra la miniatura si el id existe', (t) async {
+    FigureMap.debugSet({'x': squat});
+    await t.pumpWidget(host('x'));
     await t.pump();
-    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(
+      t.widget<Image>(find.byType(Image)).image,
+      AssetImage('assets/figures/$squat-thumb.webp'),
+    );
     expect(find.text('FB'), findsNothing);
   });
 
   testWidgets('con id desconocido muestra el fallback', (t) async {
-    FigureMap.debugSet({'x': 'sentadilla-barbell'});
-    await t.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: ExerciseFigure(exerciseId: 'y', fallback: Text('FB')),
-        ),
-      ),
-    );
+    FigureMap.debugSet({'x': squat});
+    await t.pumpWidget(host('y'));
     await t.pump();
-    expect(find.byType(SvgPicture), findsNothing);
+    expect(find.byType(Image), findsNothing);
     expect(find.text('FB'), findsOneWidget);
   });
 
-  testWidgets('animate alterna frames y cancela el timer al salir', (t) async {
-    FigureMap.debugSet({'x': 'sentadilla-barbell'});
-    const widget = MaterialApp(
-      home: Scaffold(body: ExerciseFigure(exerciseId: 'x', animate: true)),
-    );
-    await t.pumpWidget(widget);
+  testWidgets('animate avanza los cuadros y no deja timers al salir', (
+    t,
+  ) async {
+    FigureMap.debugSet({'x': squat});
+    await t.pumpWidget(host('x', animate: true));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 950));
-    // Desmontar cancela el Timer; si no, el test falla por timer pendiente.
+    await waitFrames(t);
+    final first = shown(t).image!;
+    await t.pump(const Duration(seconds: 1));
+    expect(shown(t).image!.isCloneOf(first), isFalse);
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('con las animaciones desactivadas queda quieta', (t) async {
+    FigureMap.debugSet({'x': squat});
+    await t.pumpWidget(host('x', animate: true, still: true));
+    await t.pump();
+    await waitFrames(t);
+    final first = shown(t).image!;
+    await t.pump(const Duration(seconds: 2));
+    expect(shown(t).image!.isCloneOf(first), isTrue);
   });
 }

@@ -589,9 +589,9 @@
   "removeExerciseAndSetsAction": "Quitar ejercicio y sus series",
   "changeExerciseTitle": "Cambiar ejercicio",
   "changeExerciseNowLabel": "Ahora",
-  "changeExerciseEquivalentsTitle": "Equivalentes (mismo músculo y equipo)",
+  "changeExerciseEquivalentsTitle": "Recomendados (mismo músculo)",
   "equivalentBadge": "Equivalente",
-  "changeExerciseNoEquivalents": "No hay ejercicios equivalentes para este músculo y equipo.",
+  "changeExerciseNoEquivalents": "No hay ejercicios parecidos para este músculo.",
   "changeExerciseOthersTitle": "Otros ejercicios",
   "searchFullCatalogButton": "Buscar en todo el catálogo",
   "nonEquivalentHint": "Si eliges uno no equivalente, las series se pasan igual pero te avisamos que cambia el músculo.",
@@ -606,7 +606,7 @@
       "toMuscle": {"type": "String"}
     }
   },
-  "nonEquivalentKindWarning": "Este ejercicio no es equivalente: cambia el tipo de equipo ({fromKind} → {toKind}). Las series se pasan igual.",
+  "nonEquivalentKindWarning": "Cambia el equipo ({fromKind} → {toKind}): revisa el peso.",
   "@nonEquivalentKindWarning": {
     "placeholders": {
       "fromKind": {"type": "String"},
@@ -638,5 +638,29 @@
       "fromName": {"type": "String"}
     }
   },
-  "confirmChangeButton": "Cambiar y conservar series"
+  "confirmChangeButton": "Cambiar y conservar series",
+  "exportCsvTitle": "Exportar entrenos (CSV)",
+  "exportCsvDescription": "Una fila por serie, para abrir en Excel o Sheets.",
+  "exportCsvError": "No se pudo exportar.",
+  "newRecord": "🏆 ¡Nuevo récord de peso!",
+  "restTimerTitle": "Descanso",
+  "restTimerDone": "¡Listo!",
+  "restTimerStop": "Detener",
+  "repeatLastWorkout": "Repetir el último entreno",
+  "routineLabel": "Rutina",
+  "noRoutine": "Sin rutina",
+  "newRoutine": "Nueva rutina",
+  "editRoutine": "Editar rutina",
+  "editRoutineTooltip": "Editar {name}",
+  "@editRoutineTooltip": {"placeholders": {"name": {"type": "String"}}},
+  "changeRoutineSemantic": "Cambiar rutina",
+  "routineNameLabel": "Nombre de la rutina",
+  "saveRoutine": "Guardar rutina",
+  "saveAsRoutine": "Guardar como rutina",
+  "deleteRoutine": "Eliminar rutina",
+  "deleteRoutineTitle": "¿Eliminar «{name}»?",
+  "@deleteRoutineTitle": {"placeholders": {"name": {"type": "String"}}},
+  "routineNameTaken": "Ya hay una rutina con ese nombre.",
+  "removeFromRoutine": "Quitar {name}",
+  "@removeFromRoutine": {"placeholders": {"name": {"type": "String"}}}
 }

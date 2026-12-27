@@ -307,6 +307,134 @@ class WorkoutStore {
     return r?.readTable(db.setEntries);
   }
 
+  /// Récord de peso: el máximo de [exerciseId] en [workoutId] supera al de
+  /// todos los demás entrenos. Sin historial previo con peso no cuenta.
+  Future<bool> isWeightRecord(int exerciseId, int workoutId) async {
+    final r = await db
+        .customSelect(
+          'SELECT MAX(CASE WHEN w.id = ?1 THEN s.weight_kg END) AS cur, '
+          'MAX(CASE WHEN w.id <> ?1 THEN s.weight_kg END) AS prev '
+          'FROM workout w '
+          'JOIN workout_exercise we ON we.workout_id = w.id '
+          'JOIN set_entry s ON s.workout_exercise_id = we.id '
+          'WHERE we.exercise_id = ?2',
+          variables: [
+            Variable.withInt(workoutId),
+            Variable.withInt(exerciseId),
+          ],
+          readsFrom: <ResultSetImplementation>{
+            db.workouts,
+            db.workoutExercises,
+            db.setEntries,
+          },
+        )
+        .getSingle();
+    final cur = r.readNullable<double>('cur');
+    final prev = r.readNullable<double>('prev');
+    return cur != null && prev != null && cur > prev;
+  }
+
+  /// Rutinas por nombre, cada una con sus ejercicios en orden.
+  Future<List<({Routine routine, List<Exercise> exercises})>> routines() async {
+    final all = await (db.select(
+      db.routines,
+    )..orderBy([(r) => OrderingTerm.asc(r.name)])).get();
+    final out = <({Routine routine, List<Exercise> exercises})>[];
+    for (final r in all) {
+      final rows =
+          await (db.select(db.routineExercises).join([
+                  innerJoin(
+                    db.exercises,
+                    db.exercises.id.equalsExp(db.routineExercises.exerciseId),
+                  ),
+                ])
+                ..where(db.routineExercises.routineId.equals(r.id))
+                ..orderBy([OrderingTerm.asc(db.routineExercises.position)]))
+              .get();
+      out.add((
+        routine: r,
+        exercises: [for (final row in rows) row.readTable(db.exercises)],
+      ));
+    }
+    return out;
+  }
+
+  /// Crea la rutina, o reemplaza nombre y ejercicios de [id]. Devuelve su id.
+  Future<int> saveRoutine(
+    String name,
+    List<int> exerciseIds, {
+    int? id,
+  }) async => _bump(
+    await db.transaction(() async {
+      final routineId =
+          id ??
+          await db
+              .into(db.routines)
+              .insert(RoutinesCompanion.insert(name: name.trim()));
+      if (id != null) {
+        await (db.update(db.routines)..where((r) => r.id.equals(id))).write(
+          RoutinesCompanion(name: Value(name.trim())),
+        );
+        await (db.delete(
+          db.routineExercises,
+        )..where((r) => r.routineId.equals(id))).go();
+      }
+      for (var i = 0; i < exerciseIds.length; i++) {
+        await db
+            .into(db.routineExercises)
+            .insert(
+              RoutineExercisesCompanion.insert(
+                routineId: routineId,
+                exerciseId: exerciseIds[i],
+                position: i,
+              ),
+            );
+      }
+      return routineId;
+    }),
+  );
+
+  Future<void> deleteRoutine(int id) async {
+    await (db.delete(db.routines)..where((r) => r.id.equals(id))).go();
+    _bump(null);
+  }
+
+  /// Agrega al entreno los ejercicios de la rutina, sin series: un entreno
+  /// solo cuenta cuando se registra alguna.
+  Future<void> addRoutine(int workoutId, int routineId) async {
+    final rows =
+        await (db.select(db.routineExercises)
+              ..where((r) => r.routineId.equals(routineId))
+              ..orderBy([(r) => OrderingTerm.asc(r.position)]))
+            .get();
+    for (final row in rows) {
+      await addExercise(workoutId, row.exerciseId);
+    }
+  }
+
+  /// Copia ejercicios y series (con sus valores tal como se ingresaron) de
+  /// [sourceId] a [workoutId]. Las notas no se copian.
+  Future<void> copyInto(int workoutId, int sourceId) async {
+    await db.transaction(() async {
+      for (final it in await items(sourceId)) {
+        final we = await workouts.addExercise(
+          workoutId,
+          it.exercise.id,
+          it.entry.position,
+        );
+        for (final s in it.sets) {
+          final w = s.enteredWeight != null && s.enteredUnit != null
+              ? EnteredWeight(s.enteredWeight!, s.enteredUnit!)
+              : s.weightKg != null
+              ? EnteredWeight(s.weightKg!, WeightUnit.kg)
+              : null;
+          await sets.add(we, s.idx, s.reps, w);
+        }
+      }
+    });
+    _bump(null);
+  }
+
   Future<WorkoutSummary> summary(Workout w, {String lang = 'es'}) async {
     final items = await this.items(w.id);
     final muscles = <String>{

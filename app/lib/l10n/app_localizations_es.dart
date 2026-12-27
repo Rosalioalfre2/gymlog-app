@@ -1066,15 +1066,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get changeExerciseNowLabel => 'Ahora';
 
   @override
-  String get changeExerciseEquivalentsTitle =>
-      'Equivalentes (mismo músculo y equipo)';
+  String get changeExerciseEquivalentsTitle => 'Recomendados (mismo músculo)';
 
   @override
   String get equivalentBadge => 'Equivalente';
 
   @override
   String get changeExerciseNoEquivalents =>
-      'No hay ejercicios equivalentes para este músculo y equipo.';
+      'No hay ejercicios parecidos para este músculo.';
 
   @override
   String get changeExerciseOthersTitle => 'Otros ejercicios';
@@ -1105,7 +1104,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String nonEquivalentKindWarning(String fromKind, String toKind) {
-    return 'Este ejercicio no es equivalente: cambia el tipo de equipo ($fromKind → $toKind). Las series se pasan igual.';
+    return 'Cambia el equipo ($fromKind → $toKind): revisa el peso.';
   }
 
   @override
@@ -1144,4 +1143,74 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get confirmChangeButton => 'Cambiar y conservar series';
+
+  @override
+  String get exportCsvTitle => 'Exportar entrenos (CSV)';
+
+  @override
+  String get exportCsvDescription =>
+      'Una fila por serie, para abrir en Excel o Sheets.';
+
+  @override
+  String get exportCsvError => 'No se pudo exportar.';
+
+  @override
+  String get newRecord => '🏆 ¡Nuevo récord de peso!';
+
+  @override
+  String get restTimerTitle => 'Descanso';
+
+  @override
+  String get restTimerDone => '¡Listo!';
+
+  @override
+  String get restTimerStop => 'Detener';
+
+  @override
+  String get repeatLastWorkout => 'Repetir el último entreno';
+
+  @override
+  String get routineLabel => 'Rutina';
+
+  @override
+  String get noRoutine => 'Sin rutina';
+
+  @override
+  String get newRoutine => 'Nueva rutina';
+
+  @override
+  String get editRoutine => 'Editar rutina';
+
+  @override
+  String editRoutineTooltip(String name) {
+    return 'Editar $name';
+  }
+
+  @override
+  String get changeRoutineSemantic => 'Cambiar rutina';
+
+  @override
+  String get routineNameLabel => 'Nombre de la rutina';
+
+  @override
+  String get saveRoutine => 'Guardar rutina';
+
+  @override
+  String get saveAsRoutine => 'Guardar como rutina';
+
+  @override
+  String get deleteRoutine => 'Eliminar rutina';
+
+  @override
+  String deleteRoutineTitle(String name) {
+    return '¿Eliminar «$name»?';
+  }
+
+  @override
+  String get routineNameTaken => 'Ya hay una rutina con ese nombre.';
+
+  @override
+  String removeFromRoutine(String name) {
+    return 'Quitar $name';
+  }
 }

@@ -40,11 +40,8 @@ class ExercisePhotos extends Table {
   @override
   String get tableName => 'exercise_photos';
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get exerciseId => integer().references(
-    Exercises,
-    #id,
-    onDelete: KeyAction.cascade,
-  )();
+  IntColumn get exerciseId =>
+      integer().references(Exercises, #id, onDelete: KeyAction.cascade)();
   TextColumn get path => text()();
   IntColumn get position => integer()();
 }
@@ -87,6 +84,25 @@ class SetEntries extends Table {
   RealColumn get weightKg => real().nullable()();
   RealColumn get enteredWeight => real().nullable()();
   TextColumn get enteredUnit => textEnum<WeightUnit>().nullable()();
+}
+
+/// Rutina: lista de ejercicios con nombre para empezar un entreno.
+class Routines extends Table {
+  @override
+  String get tableName => 'routine';
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+}
+
+class RoutineExercises extends Table {
+  @override
+  String get tableName => 'routine_exercise';
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get routineId =>
+      integer().references(Routines, #id, onDelete: KeyAction.cascade)();
+  IntColumn get exerciseId =>
+      integer().references(Exercises, #id, onDelete: KeyAction.cascade)();
+  IntColumn get position => integer()();
 }
 
 class Profiles extends Table {
@@ -158,6 +174,8 @@ class BodyMeasurements extends Table {
     Profiles,
     ActivityLogs,
     BodyMeasurements,
+    Routines,
+    RoutineExercises,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -171,7 +189,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -201,6 +219,10 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 6) {
         await m.addColumn(workoutExercises, workoutExercises.notes);
+      }
+      if (from < 7) {
+        await m.createTable(routines);
+        await m.createTable(routineExercises);
       }
     },
     beforeOpen: (details) => customStatement('PRAGMA foreign_keys = ON'),

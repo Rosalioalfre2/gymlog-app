@@ -7,6 +7,8 @@ import '../../theme.dart';
 import '../../units.dart';
 import '../catalog/catalog_data.dart';
 import 'change_exercise_flow.dart';
+import 'rest_timer.dart';
+import 'routine_screen.dart';
 import 'sets.dart';
 import 'widgets.dart';
 import 'workout_scope.dart';
@@ -224,6 +226,25 @@ class _SessionScreenState extends State<SessionScreen> {
       appBar: AppBar(
         backgroundColor: GymColors.fondo,
         leading: BackButton(onPressed: () => context.go('/inicio')),
+        actions: [
+          if (_items.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.bookmark_add_outlined),
+              tooltip: l10n.saveAsRoutine,
+              onPressed: () => Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RoutineScreen(
+                    exercises: [for (final i in _items) i.exercise],
+                  ),
+                ),
+              ),
+            ),
+          IconButton(
+            icon: const Icon(Icons.timer_outlined),
+            tooltip: l10n.restTimerTitle,
+            onPressed: () => showRestTimer(context),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Padding(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/database.dart';
@@ -8,6 +9,7 @@ import '../../theme.dart';
 import '../../units.dart';
 import 'app_scope.dart';
 import 'backup_section.dart';
+import 'export_csv.dart';
 import 'profile_avatar.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -43,6 +45,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _go(String path) async {
     await context.push(path);
     if (mounted) _load();
+  }
+
+  Future<void> _exportCsv() async {
+    final db = AppScope.of(context).db;
+    final l10n = l10nOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await shareWorkoutCsv(db, await getTemporaryDirectory());
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.exportCsvError)));
+    }
   }
 
   @override
@@ -210,6 +223,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: const TextStyle(color: GymColors.textoTenue),
                 ),
                 const Icon(Icons.chevron_right, color: GymColors.textoTenue),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _Card(
+            onTap: _exportCsv,
+            label: l10n.exportCsvTitle,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.exportCsvTitle,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  l10n.exportCsvDescription,
+                  style: const TextStyle(
+                    color: GymColors.textoTenue,
+                    fontSize: 13,
+                  ),
+                ),
               ],
             ),
           ),

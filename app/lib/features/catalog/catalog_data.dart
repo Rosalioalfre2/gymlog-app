@@ -8,6 +8,7 @@ import '../../data/database.dart';
 import '../../l10n/l10n.dart';
 import '../../units.dart';
 import '../workout/sets.dart' show daysBetween;
+import 'cardio_activities.dart' show isFlexibilityExercise;
 
 const catalogAsset = 'assets/catalog/exercises.json';
 const catalogEsAsset = 'assets/catalog/exercises.es.json';
@@ -113,36 +114,154 @@ String? primaryMuscleOf(Exercise e) {
   return null;
 }
 
-/// Dos ejercicios son equivalentes si son distintos y comparten el mismo
-/// músculo primario y el mismo tipo de equipo (`kind` del catálogo:
-/// freeWeight, bodyweight, cable o machine).
-bool isEquivalentExercise(Exercise a, Exercise b) {
-  if (a.id == b.id) return false;
-  if (a.kind != b.kind) return false;
-  final pa = primaryMuscleOf(a);
-  final pb = primaryMuscleOf(b);
+/// Patrón de movimiento según el nombre (inglés del catálogo o español propio).
+/// Gana el primero que coincide: lo específico va antes que lo general.
+final _movements = [
+  for (final (words, movement) in const [
+    ('calf|pantorrilla|gemelo', 'calf'),
+    ('squat|lunge|step|leg press|sentadilla|zancada|estocada|prensa', 'squat'),
+    (
+      'deadlift|good ?morning|hyperextension|pull.?through|peso muerto',
+      'hinge',
+    ),
+    ('thrust|bridge|puente', 'bridge'),
+    ('rear delt|rear lateral|reverse.*fly|face pull|pajaro', 'rear delt'),
+    ('fly|flies|crossover|butterfly|pec deck|apertura|cruce', 'fly'),
+    ('front.*raise|elevacion(es)? frontal', 'front raise'),
+    ('lateral|elevacion', 'lateral raise'),
+    ('upright|remo al menton', 'upright row'),
+    ('pull-?down|pull-?up|(?<!to )chin|jalon|dominada', 'vertical pull'),
+    ('row|remo', 'row'),
+    ('pullover', 'pullover'),
+    ('shrug|encogimiento', 'shrug'),
+    ('curl|flexion de pierna', 'curl'),
+    ('pushdown|extension|skull|kickback|patada', 'extension'),
+    ('crunch|sit-?up|abdominal', 'crunch'),
+    ('leg raise|knee raise|elevacion de piernas', 'leg raise'),
+    ('press|push-?up|dip|flexion|fondos', 'press'),
+  ])
+    (RegExp('\\b(?:$words)'), movement),
+];
+
+String? movementOf(Exercise e) {
+  final name = fold(e.name);
+  for (final (pattern, movement) in _movements) {
+    if (pattern.hasMatch(name)) return movement;
+  }
+  return null;
+}
+
+/// Mismo músculo primario. Los ejercicios propios guardan el grupo ('Pierna'),
+/// así que con ellos se compara por grupo.
+bool sameMuscle(Exercise a, Exercise b) {
+  final pa = primaryMuscleOf(a), pb = primaryMuscleOf(b);
   if (pa == null || pb == null) return false;
+  if (muscleGroups.contains(pa) || muscleGroups.contains(pb)) {
+    return groupOfMuscle(pa) == groupOfMuscle(pb);
+  }
   return fold(pa) == fold(pb);
 }
 
-/// Devuelve los ejercicios equivalentes a [current] ordenados alfabéticamente
-/// según el nombre visible en [lang].
+/// Equivalente: otro ejercicio del mismo músculo y el mismo movimiento, sin
+/// importar el equipo (la máquina puede estar ocupada o dañada).
+bool isEquivalentExercise(Exercise a, Exercise b) =>
+    a.id != b.id && sameMuscle(a, b) && movementOf(a) == movementOf(b);
+
+const _commonEquipment = {
+  null,
+  'barbell',
+  'dumbbell',
+  'machine',
+  'cable',
+  'body only',
+  'e-z curl bar',
+};
+
+/// Cardio, olímpicos y saltos: no reemplazan a un ejercicio de fuerza.
+final _conditioning = RegExp(
+  r'jerk|snatch|clean|jump|sprint|burpee|bike|mill|jog|running|\bhops?\b|bound|circle|boxing|throw|swing',
+);
+
+/// Variantes menos comunes: van después de la versión básica.
+final _variant = RegExp(
+  r'chain|band|board|deficit|partial|isometric|plyo|clock|neck press|anti|push press|guillotine|incline|decline|wide|close|reverse|one.arm|single|alternat|behind',
+);
+
+/// Palabras del nombre que describen el ejercicio y no el equipo.
+Set<String> _words(Exercise e) => fold(e.name)
+    .split(RegExp(r'[^a-z]+'))
+    .map((w) => w.endsWith('s') ? w.substring(0, w.length - 1) : w)
+    .toSet()
+    .difference(const {
+      '',
+      'machine',
+      'barbell',
+      'dumbbell',
+      'cable',
+      'smith',
+      'leverage',
+      'leg',
+      'the',
+      'a',
+      'on',
+      'with',
+      'of',
+      'to',
+      'de',
+      'en',
+      'con',
+      'grip',
+      'attachment',
+    });
+
+/// Reemplazos recomendados para [current], del más parecido al menos: primero
+/// el mismo movimiento, luego nombre y músculos parecidos con equipo común.
+/// Como mucho [perKind] por tipo de equipo, para que siempre haya alternativas.
 List<Exercise> equivalentExercises(
   Exercise current,
   Iterable<Exercise> all, {
   String lang = 'es',
   Map<String, String>? namesEs,
+  int perKind = 4,
+  int limit = 12,
 }) {
-  final out = [
+  final movement = movementOf(current);
+  final words = _words(current);
+  final secondary = splitMuscles(current.secondaryMuscles).toSet();
+  final stretching = isFlexibilityExercise(current);
+  int score(Exercise e) {
+    final name = e.name.toLowerCase();
+    final other = movementOf(e);
+    return (movement != null && other == movement ? 100 : 0) +
+        5 * _words(e).where(words.contains).length +
+        4 * splitMuscles(e.secondaryMuscles).where(secondary.contains).length +
+        (_commonEquipment.contains(e.equipment) ? 10 : 0) -
+        (_variant.hasMatch(name) ? 6 : 0) -
+        (other == null && movement != null ? 20 : 0) -
+        (_conditioning.hasMatch(name) ? 150 : 0);
+  }
+
+  String shown(Exercise e) =>
+      fold(exerciseDisplayName(e, lang: lang, namesEs: namesEs));
+
+  final ranked = [
     for (final e in all)
-      if (isEquivalentExercise(current, e)) e,
+      if (e.id != current.id &&
+          sameMuscle(current, e) &&
+          isFlexibilityExercise(e) == stretching)
+        (score(e), e),
   ];
-  out.sort(
-    (a, b) => fold(
-      exerciseDisplayName(a, lang: lang, namesEs: namesEs),
-    ).compareTo(fold(exerciseDisplayName(b, lang: lang, namesEs: namesEs))),
-  );
-  return out;
+  // A igual puntaje, el nombre más corto suele ser la variante básica.
+  ranked.sort((a, b) {
+    if (a.$1 != b.$1) return b.$1 - a.$1;
+    final length = a.$2.name.length - b.$2.name.length;
+    return length != 0 ? length : shown(a.$2).compareTo(shown(b.$2));
+  });
+  final count = <ExerciseKind, int>{};
+  return [
+    for (final (_, e) in ranked)
+      if ((count[e.kind] = (count[e.kind] ?? 0) + 1) <= perKind) e,
+  ].take(limit).toList();
 }
 
 /// Minúsculas y sin acentos, para comparar nombres y buscar.

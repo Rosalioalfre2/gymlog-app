@@ -244,9 +244,8 @@ Future<int?> runChangeExerciseFlow(
   ),
 );
 
-/// Pantalla 27: lista primero los ejercicios equivalentes (mismo músculo
-/// primario y mismo tipo de equipo) con la etiqueta "Equivalente", y luego
-/// ofrece "Buscar en todo el catálogo".
+/// Pantalla 27: recomienda reemplazos del mismo músculo (etiqueta "Equivalente"
+/// si además es el mismo movimiento) y ofrece "Buscar en todo el catálogo".
 class ChooseEquivalentExerciseScreen extends StatefulWidget {
   const ChooseEquivalentExerciseScreen({
     super.key,
@@ -407,7 +406,9 @@ class _ChooseEquivalentExerciseScreenState
                   exercise: ex,
                   lang: lang,
                   namesEs: _namesEs,
-                  badgeLabel: l10n.equivalentBadge,
+                  badgeLabel: isEquivalentExercise(widget.item.exercise, ex)
+                      ? l10n.equivalentBadge
+                      : null,
                   onTap: () => _confirmTarget(ex),
                 ),
             const SizedBox(height: 20),
@@ -462,7 +463,7 @@ class _EquivalentExerciseCard extends StatelessWidget {
   final Exercise exercise;
   final String lang;
   final Map<String, String> namesEs;
-  final String badgeLabel;
+  final String? badgeLabel;
   final VoidCallback onTap;
 
   @override
@@ -513,8 +514,10 @@ class _EquivalentExerciseCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                _EquivalentBadge(badgeLabel),
+                if (badgeLabel != null) ...[
+                  const SizedBox(width: 8),
+                  _EquivalentBadge(badgeLabel!),
+                ],
               ],
             ),
           ),
@@ -588,8 +591,7 @@ class _ConfirmChangeExerciseScreenState
   Future<void> _checkExisting() async {
     final existing = await widget.store.workouts.exercisesOf(widget.workoutId);
     final found = existing.any(
-      (e) =>
-          e.exerciseId == widget.target.id && e.id != widget.item.entry.id,
+      (e) => e.exerciseId == widget.target.id && e.id != widget.item.entry.id,
     );
     if (mounted && found != _alreadyInSession) {
       setState(() => _alreadyInSession = found);
@@ -610,9 +612,8 @@ class _ConfirmChangeExerciseScreenState
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10nOf(context).actionFailed)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10nOf(context).actionFailed)));
     }
   }
 
@@ -637,18 +638,11 @@ class _ConfirmChangeExerciseScreenState
       lang: lang,
       namesEs: widget.namesEs,
     );
-    final toName = exerciseDisplayName(
-      to,
-      lang: lang,
-      namesEs: widget.namesEs,
-    );
+    final toName = exerciseDisplayName(to, lang: lang, namesEs: widget.namesEs);
     final equivalent = isEquivalentExercise(from, to);
+    final muscleKept = sameMuscle(from, to);
     final fromMuscleRaw = primaryMuscleOf(from);
     final toMuscleRaw = primaryMuscleOf(to);
-    final sameMuscle =
-        fromMuscleRaw != null &&
-        toMuscleRaw != null &&
-        fold(fromMuscleRaw) == fold(toMuscleRaw);
     final fromMuscle = fromMuscleRaw == null
         ? '—'
         : muscleLabel(fromMuscleRaw, lang: lang);
@@ -725,7 +719,7 @@ class _ConfirmChangeExerciseScreenState
                         ],
                       ),
                     ),
-                    if (!equivalent) ...[
+                    if (!muscleKept || from.kind != to.kind) ...[
                       const SizedBox(height: 12),
                       GymCard(
                         color: const Color(0xFF2B2212),
@@ -744,7 +738,7 @@ class _ConfirmChangeExerciseScreenState
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                sameMuscle
+                                muscleKept
                                     ? l10n.nonEquivalentKindWarning(
                                         kindLabel(from.kind, lang: lang),
                                         kindLabel(to.kind, lang: lang),
