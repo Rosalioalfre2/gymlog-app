@@ -9,6 +9,9 @@ GymLog es una aplicación móvil hecha con Flutter y SQLite (`com.roa.gymlog`) p
 - Soporte para ejercicios de peso corporal (sin columna de peso).
 - Unidades `kg` y `lb` configurables por gimnasio, con conversión automática al consultar el historial sin pérdida por redondeo.
 - Catálogo integrado de 887 ejercicios con músculos primarios y secundarios e instrucciones, más creación de ejercicios propios con foto desde cámara o galería.
+- Figuras animadas propias que muestran el movimiento, el equipo y los músculos de cada ejercicio.
+- Rutinas: listas de ejercicios que se cargan al empezar un entrenamiento.
+- Ejercicios equivalentes recomendados si la máquina está ocupada o dañada, conservando las series.
 - Reporte mensual con entrenamientos, racha, series totales, calendario de calor por series diarias y músculos más trabajados.
 - Gráficas de progreso por ejercicio (peso máximo y volumen).
 - Compartir progreso como imagen PNG (formato cuadrado 1:1 o historia 9:16) generada localmente en el dispositivo.

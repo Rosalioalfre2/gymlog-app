@@ -12,6 +12,21 @@
 
 Cada cambio en tus series se guarda al instante. Si cierras la app a mitad de una sesión, al volver a abrirla aparecerá un aviso en **Inicio** con el botón **Continuar**.
 
+## Rutinas
+
+Una rutina es una lista de ejercicios que repites a menudo.
+
+- **Crear una desde un entreno:** en la sesión activa, pulsa el icono de marcador (**Guardar como rutina**), ponle nombre y pulsa **Guardar rutina**.
+- **Crear una desde cero:** en la pantalla de entrenamiento nuevo, pulsa **Cambiar** junto a **Rutina** y elige **Nueva rutina**.
+- **Usarla:** elígela en ese mismo selector y pulsa **Empezar**. La sesión se abre con sus ejercicios, sin series, para que registres las de ese día.
+- **Editarla o borrarla:** en el selector, pulsa el lápiz junto a su nombre. Ahí puedes renombrarla, agregar, ordenar o quitar ejercicios, o eliminarla.
+
+## Si la máquina está ocupada o dañada
+
+1. En la sesión, pulsa los tres puntos del ejercicio y elige **Cambiar ejercicio**.
+2. Arriba aparecen los recomendados para el mismo músculo. Los marcados como **Equivalente** trabajan el mismo músculo con el mismo tipo de movimiento, aunque usen otro equipo.
+3. Elige uno. Las series que ya tenías se conservan; si cambia el equipo, revisa el peso.
+
 ## Modo "Igual para todas"
 
 Al abrir un ejercicio sin series registradas, la pantalla inicia en **Igual para todas**:

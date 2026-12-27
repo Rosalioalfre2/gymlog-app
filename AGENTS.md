@@ -27,6 +27,13 @@ App Flutter (Android e iOS) para registrar entrenamientos de gimnasio. Sin cuent
 
 Sobre v0.1.0 se agregó: figuras de ejercicios (SVG generados por `tools/figures`, 121 figuras para los 887 ejercicios; el mapa está en `app/assets/figures/map.json`), varias fotos por ejercicio propio (tabla `exercise_photos`), idioma español/inglés (`flutter_localizations`, `exercises.es.json`), actividades de cardio (`activity_logs`, cuentan como entreno según la regla 6), medidas corporales con modelo animado (`body_measurements`) y cambiar de ejercicio conservando las series. Verificado: 208 pruebas en verde (también con `TZ=America/New_York`), `flutter analyze` limpio. Sin probar en dispositivo real: todo lo nuevo (figuras, fotos múltiples, medidas, cambio de ejercicio). 111 ejercicios usan una figura aproximada por músculo (ver `tools/figures/generate.dart`).
 
+## Después de v0.2.0 (sin publicar)
+
+- **Figuras nuevas** (reemplazan los SVG): `tools/figures` dibuja con un motor propio en Dart (`sdf.dart`, `body.dart`) 712 figuras para los 887 ejercicios, cada una como `<figura>.webp` (animación) y `<figura>-thumb.webp`. `dart run tools/figures/generate.dart` genera todo (necesita `ffmpeg` con libwebp; tarda cerca de una hora en 16 hilos), `--check` comprueba que ningún ejercicio quede sin figura y con ids regenera solo esas. `preview.dart` sirve para revisar poses. La app las muestra con `FigureImage` (`app/lib/features/catalog/exercise_figure.dart`). Las variantes muy parecidas comparten figura y los estiramientos asistidos se dibujan sin la otra persona.
+- **Equivalentes:** `isEquivalentExercise` y `equivalentExercises` (`catalog_data.dart`): mismo músculo primario y mismo movimiento, con cualquier equipo.
+- **Rutinas:** tablas `routine` y `routine_exercise` (esquema 7), `routine_screen.dart`. Al usar una, sus ejercicios entran sin series.
+- Sin probar en dispositivo real: figuras, equivalentes y rutinas.
+
 ## Estado de v0.1.0 (publicada)
 
 Todo el trabajo de las ramas de Orca está integrado en `main`: base de la app, catálogo, entrenamiento, reporte y progreso, gimnasios, perfil, compartir progreso, respaldo en Drive (con correcciones de seguridad), icono y nombre, documentación, capturas (`docs/img/`), las correcciones de la revisión de datos y del probador (español, modos de series, gimnasio activo, validación, catálogo con filtros compactos y botón "+", compartir con formato y tarjeta corregidos), la liberación del listener de refresh en `WorkoutStore` (`dispose` desde `AppRoot`) y `docs/plan.html` actualizado con la fase 6 cerrada.
